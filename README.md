@@ -2,11 +2,7 @@
 
 **English** · [Bahasa Indonesia](README.id.md)
 
-# 📡 Who's On My WiFi
-
-**See every device on your own WiFi, in one command. Then find out who's eating all your bandwidth.**
-
-<img src="docs/img/demo.gif" alt="Who's On My WiFi demo: a live radar map of the devices on a home network" width="820">
+<img src="docs/img/banner-en.png" alt="Who's On My WiFi: see every device on your own WiFi, live radar map dashboard" width="100%">
 
 [![CI](https://github.com/mansgaming712-hue/whos-on-my-wifi/actions/workflows/ci.yml/badge.svg)](https://github.com/mansgaming712-hue/whos-on-my-wifi/actions/workflows/ci.yml)
 ![Python](https://img.shields.io/badge/python-3.9%2B-blue)
@@ -14,6 +10,10 @@
 ![License](https://img.shields.io/badge/license-MIT-green)
 ![Languages](https://img.shields.io/badge/UI-English%20%7C%20Bahasa%20Indonesia-orange)
 [![Good first issues](https://img.shields.io/badge/good%20first%20issues-welcome-blueviolet)](docs/GOOD_FIRST_ISSUES.md)
+
+<br><br>
+
+<img src="docs/img/demo.gif" alt="Who's On My WiFi demo: a live radar map of the devices on a home network" width="820">
 
 </div>
 

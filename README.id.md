@@ -2,11 +2,7 @@
 
 [English](README.md) · **Bahasa Indonesia**
 
-# 📡 Who's On My WiFi
-
-**Lihat semua perangkat yang nyambung ke WiFi kamu sendiri, cukup satu perintah. Terus cari tahu siapa yang paling rakus kuota.**
-
-<img src="docs/img/demo.gif" alt="Demo Who's On My WiFi: peta radar perangkat di jaringan rumah" width="820">
+<img src="docs/img/banner-id.png" alt="Who's On My WiFi: lihat semua perangkat di WiFi kamu sendiri, dashboard peta radar live" width="100%">
 
 [![CI](https://github.com/mansgaming712-hue/whos-on-my-wifi/actions/workflows/ci.yml/badge.svg)](https://github.com/mansgaming712-hue/whos-on-my-wifi/actions/workflows/ci.yml)
 ![Python](https://img.shields.io/badge/python-3.9%2B-blue)
@@ -14,6 +10,10 @@
 ![License](https://img.shields.io/badge/license-MIT-green)
 ![Bahasa](https://img.shields.io/badge/UI-English%20%7C%20Bahasa%20Indonesia-orange)
 [![Good first issues](https://img.shields.io/badge/good%20first%20issues-welcome-blueviolet)](docs/GOOD_FIRST_ISSUES.md)
+
+<br><br>
+
+<img src="docs/img/demo.gif" alt="Demo Who's On My WiFi: peta radar perangkat di jaringan rumah" width="820">
 
 </div>
 
