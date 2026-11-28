@@ -1,0 +1,53 @@
+# Who's On My WiFi with Docker Compose. Linux only: the containers share the host's network to see your devices.
+#
+#   mkdir -p config
+#   docker compose run --rm --no-deps monitor monitor --sample > config/monitor.ini
+#   (edit config/monitor.ini: [site] network, authorized = yes, authorized_by, alerts)
+#   cp .env.example .env        # optional: alert, router and agent secrets; never committed
+#   docker compose up -d        # monitor + dashboard at http://127.0.0.1:8787 on this computer
+#   docker compose --profile central up -d central    # only on a central server for several sites
+#
+# Every container runs as user 10001 (not root), with a read-only file system, no Linux capabilities and
+# no-new-privileges. Data (history, labels, accounts) lives in the wifiwho-data volume; config is mounted read-only.
+
+x-hardened: &hardened
+  image: whos-on-my-wifi:local
+  build: .
+  user: "10001:10001"
+  network_mode: host
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  tmpfs: ["/tmp:size=16m,mode=1777"]
+  env_file:
+    - path: .env
+      required: false
+  volumes:
+    - wifiwho-data:/data
+    - ./config:/config:ro
+  restart: unless-stopped
+
+services:
+  monitor:
+    <<: *hardened
+    command: ["monitor", "--config", "/config/monitor.ini"]
+
+  dashboard:
+    <<: *hardened
+    # Listens on 127.0.0.1 only. Add "--business" for logins, and see the README before using "--lan".
+    command: ["web", "--no-open"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8787/', timeout=3)"]
+      interval: 60s
+      timeout: 5s
+      retries: 3
+
+  central:
+    <<: *hardened
+    profiles: ["central"]
+    # Listens on 127.0.0.1:8790 for a TLS reverse proxy or SSH tunnel. Add sites with:
+    #   docker compose run --rm --no-deps central central add "Branch name"
+    command: ["central", "serve"]
+
+volumes:
+  wifiwho-data:

@@ -50,8 +50,11 @@ Semua perintah bisa pakai `--demo`, yang nampilin perangkat palsu dan nggak nge-
 
 ```bash
 docker build -t wifiwho https://github.com/mansgaming712-hue/-Who-on-my-wifi.git
-docker run --rm --network host wifiwho --lang id
+docker run --rm --network host wifiwho --demo --lang id
 ```
+
+Image-nya jalan sebagai user biasa (uid 10001), bukan root. Untuk pemantauan nonstop ada `compose.yaml`; lihat
+[Jalan pakai Docker Compose](#jalan-pakai-docker-compose).
 
 ## Cara pakai
 
@@ -218,6 +221,87 @@ url = https://central.example.org        # https, atau http://127.0.0.1 lewat SS
   mengirimnya, yang paling lama dulu, begitu server nyala lagi.
 - **Privasinya sama seperti satu lokasi:** laporan bawa hasil scan (nama, IP, MAC) ke server milikmu sendiri, nggak
   lebih, dan nggak ada yang dikirim ke pihak ketiga.
+
+## Switch: perangkat ada di port mana? (SNMP, LLDP)
+
+Di managed switch yang SNMP-nya nyala, `wifiwho snmp` membaca perangkat mana ada di belakang port mana, dan switch,
+router, atau access point lain apa yang tercolok (LLDP).
+
+```bash
+export WHOSONMYWIFI_SNMP_COMMUNITY=community-read-only-kamu
+wifiwho snmp 192.168.88.2          # atau --json
+wifiwho snmp --demo                # switch palsu, nggak ada yang dihubungi
+```
+
+- **Cuma baca.** Yang dikirim cuma permintaan Get dan GetBulk; kodenya memang nggak bisa bikin permintaan Set.
+  Kasih community yang read-only.
+- **Cuma jaringan kamu.** Switch-nya harus punya alamat IPv4 privat. Community diambil dari environment, nggak
+  pernah dari file atau baris perintah, dan nggak pernah disimpan.
+- **Baru SNMP v2c.** v2c mengirim community tanpa enkripsi di LAN, jadi kalau bisa taruh SNMP di jaringan
+  manajemen. SNMPv3 belum didukung.
+- Balasan switch dianggap nggak bisa dipercaya: setiap panjang dicek, pembacaan berhenti di 5.000 baris atau 30
+  detik, dan switch yang menjawab berputar-putar ketahuan. Baru dites ke switch palsu, belum ke perangkat asli.
+
+## Log ke SIEM (syslog, CEF, JSON)
+
+`wifiwho monitor` bisa mengirim setiap kejadian (perangkat baru, offline, online, balik lagi) ke syslog collector
+atau SIEM. Tambahkan ini di `monitor.ini`:
+
+```ini
+[syslog]
+host = 192.168.1.20
+protocol = tls          # udp, tcp atau tls
+format = rfc5424        # rfc5424, cef atau json
+ca = /config/ca-saya.pem  # CA milikmu, kalau perlu
+```
+
+- udp atau tcp biasa cuma dikirim ke alamat privat (namanya di-resolve sekali dan alamat itu yang dipakai). Selain
+  itu wajib `tls`, yang mengecek sertifikat dan namanya, minimal TLS 1.2.
+- `rfc5424` menaruh datanya di structured data; `cef` dan `json` dibungkus dalam baris syslog. Setiap isian di-escape
+  sesuai formatnya, jadi nama perangkat nggak bisa merusak baris log atau memalsukan isian.
+- Format ini yang dibaca alat seperti Wazuh, Graylog, Splunk atau Elastic, tapi belum dites ke salah satunya. ID
+  structured data-nya pakai nomor enterprise contoh 32473 dari RFC 5612.
+
+Untuk menyerahkan riwayat ke alat lain sekali jalan, `wifiwho export` mencetak kejadian (atau `--what devices`
+dengan `--format csv`):
+
+```bash
+wifiwho export --format cef --days 7 -o kejadian.cef     # json | cef | syslog | csv
+```
+
+## Laporan audit (PDF dan CSV)
+
+`wifiwho audit` mengubah riwayat jadi laporan untuk audit atau atasan: periode, lokasi dan catatan izinnya, jumlah
+scan, semua perangkat yang terlihat, dan semua kejadian.
+
+```bash
+wifiwho audit --days 30 -o audit-jaringan.pdf
+wifiwho audit --format csv --site "Kantor pusat" -o perangkat.csv
+wifiwho audit --demo -o contoh.pdf     # data demo, ditandai demo di setiap halaman
+```
+
+- Cuma yang tercatat: angkanya langsung dari file riwayat, nggak ada yang dikira-kira.
+- Laporannya **memang** berisi nama, IP dan MAC, jadi anggap dokumen internal. File-nya cuma bisa dibaca kamu.
+- PDF-nya cuma teks dan kotak: tanpa script, link atau form. Sel CSV yang diawali `=`, `+`, `-` atau `@` diberi
+  `'` di depan, jadi nama perangkat nggak bisa jalan sebagai rumus spreadsheet.
+- PDF pakai font Helvetica bawaan, yang mencakup huruf Eropa Barat; karakter lain tampil sebagai `?`.
+
+## Jalan pakai Docker Compose
+
+`compose.yaml` menjalankan monitor dan dashboard (dan, dengan `--profile central`, server pusat):
+
+```bash
+mkdir config
+docker compose run --rm --no-deps monitor monitor --sample > config/monitor.ini   # lalu edit
+docker compose up -d
+```
+
+- Tiap container jalan sebagai uid 10001 dengan filesystem root read-only, semua capability Linux dibuang, dan
+  `no-new-privileges`. Riwayat disimpan di volume `wifiwho-data` (mode 0700); `./config` di-mount read-only.
+- Rahasia masuk ke `.env` (lihat `.env.example`), nggak pernah di `monitor.ini` atau di image.
+- Pakai jaringan host, jadi cuma Linux, dan dashboard tetap dengar di 127.0.0.1.
+- Tanpa root, `ping` perlu diizinkan host (`sysctl net.ipv4.ping_group_range="0 2147483647"`, bawaan di banyak
+  distro). Kalau nggak, perangkat tetap ketemu dari tabel ARP, cuma kurang andal.
 
 ## Router dan modem/ONT saya merek apa?
 

@@ -77,6 +77,26 @@ For every device it prints the IP, the MAC and where each fact came from. Then c
 - [ ] `wifiwho monitor --test-alert` reaches your Telegram chat, inbox or webhook.
 - [ ] On a different network (e.g. a phone hotspot) the monitor refuses to scan.
 
+### Switch over SNMP (optional)
+
+- [ ] On a managed switch with a read-only v2c community, `WHOSONMYWIFI_SNMP_COMMUNITY=... wifiwho snmp <switch IP>`
+      lists ports with the devices you know are plugged in there, and any LLDP neighbours.
+- [ ] A wrong community gives one clear line within a few seconds. The switch's log shows no configuration change.
+
+### Syslog / SIEM (optional)
+
+- [ ] With `[syslog]` pointing at your collector, `wifiwho monitor --test-alert` arrives as one "Test message" line,
+      in each `format` you use (`rfc5424`, `cef`, `json`), and your SIEM splits the fields correctly.
+- [ ] With `protocol = tls`, a collector with a certificate your computer doesn't trust is refused unless `ca =`
+      points at its CA.
+
+### Audit report and Docker (optional)
+
+- [ ] After a few days of monitoring, `wifiwho audit -o audit.pdf` opens in your PDF reader, and its counts match
+      `wifiwho history`. `wifiwho audit --format csv` opens in a spreadsheet with no formulas running.
+- [ ] On a Linux host, `docker compose up -d` starts the monitor and dashboard; `docker compose exec monitor id -u`
+      prints 10001; devices are found (if `ping` fails, check `sysctl net.ipv4.ping_group_range`).
+
 ### Edge cases
 
 - [ ] No network (Wi-Fi off): one clear message, no traceback.
@@ -163,6 +183,27 @@ Untuk tiap perangkat ditampilkan IP, MAC dan asal tiap data. Lalu cocokkan:
       satu scan; `wifiwho history` menampilkannya.
 - [ ] `wifiwho monitor --test-alert` sampai ke chat Telegram, inbox atau webhook kamu.
 - [ ] Di jaringan lain (misalnya hotspot HP) monitor menolak scan.
+
+### Switch lewat SNMP (opsional)
+
+- [ ] Di managed switch dengan community v2c read-only, `WHOSONMYWIFI_SNMP_COMMUNITY=... wifiwho snmp <IP switch>`
+      menampilkan port beserta perangkat yang kamu tahu tercolok di situ, dan tetangga LLDP kalau ada.
+- [ ] Community salah menghasilkan satu baris pesan yang jelas dalam beberapa detik. Log switch nggak menunjukkan
+      perubahan konfigurasi.
+
+### Syslog / SIEM (opsional)
+
+- [ ] Dengan `[syslog]` menunjuk ke collector kamu, `wifiwho monitor --test-alert` sampai sebagai satu baris "Test
+      message", di tiap `format` yang kamu pakai (`rfc5424`, `cef`, `json`), dan SIEM kamu memisah isiannya dengan benar.
+- [ ] Dengan `protocol = tls`, collector yang sertifikatnya nggak dipercaya komputer kamu ditolak, kecuali `ca =`
+      menunjuk ke CA-nya.
+
+### Laporan audit dan Docker (opsional)
+
+- [ ] Setelah beberapa hari monitor jalan, `wifiwho audit -o audit.pdf` bisa dibuka di pembaca PDF, dan angkanya
+      cocok dengan `wifiwho history`. `wifiwho audit --format csv` bisa dibuka di spreadsheet tanpa ada rumus yang jalan.
+- [ ] Di host Linux, `docker compose up -d` menjalankan monitor dan dashboard; `docker compose exec monitor id -u`
+      mencetak 10001; perangkat ketemu (kalau `ping` gagal, cek `sysctl net.ipv4.ping_group_range`).
 
 ### Kasus pinggir
 

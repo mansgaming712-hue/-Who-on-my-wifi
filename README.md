@@ -50,8 +50,11 @@ Every command takes `--demo`, which shows fake devices and scans nothing.
 
 ```bash
 docker build -t wifiwho https://github.com/mansgaming712-hue/-Who-on-my-wifi.git
-docker run --rm --network host wifiwho
+docker run --rm --network host wifiwho --demo
 ```
+
+The image runs as an unprivileged user (uid 10001), not root. For always-on monitoring there's a `compose.yaml`;
+see [Running it with Docker Compose](#running-it-with-docker-compose).
 
 ## Usage
 
@@ -218,6 +221,86 @@ url = https://central.example.org        # https, or http://127.0.0.1 through an
   the server is back.
 - **Same privacy as one site:** reports carry the scan (names, IPs, MACs) to your own server, nothing else, and
   nothing goes to any third party.
+
+## Switches: which port is each device on? (SNMP, LLDP)
+
+On a managed switch with SNMP turned on, `wifiwho snmp` reads which devices sit behind which port, and which other
+switches, routers and access points are plugged in (LLDP).
+
+```bash
+export WHOSONMYWIFI_SNMP_COMMUNITY=your-read-only-community
+wifiwho snmp 192.168.88.2          # or --json
+wifiwho snmp --demo                # a fake switch, nothing is contacted
+```
+
+- **Read only.** It only sends Get and GetBulk requests; the code can't build a Set request. Give it a read-only
+  community.
+- **Your network only.** The switch must have a private IPv4 address. The community comes from the environment,
+  never from a file or the command line, and is never saved.
+- **SNMP v2c only, for now.** v2c sends the community in clear text across your LAN, so keep SNMP on a management
+  network if you can. SNMPv3 isn't supported yet.
+- Replies are treated as untrusted: every length is checked, a walk stops at 5,000 rows or 30 seconds, and a switch
+  that answers in a loop is caught. It has only been tested against a fake switch, not real hardware.
+
+## Logs to your SIEM (syslog, CEF, JSON)
+
+`wifiwho monitor` can send every event (new device, offline, online, back) to a syslog collector or SIEM. Add this
+to `monitor.ini`:
+
+```ini
+[syslog]
+host = 192.168.1.20
+protocol = tls          # udp, tcp or tls
+format = rfc5424        # rfc5424, cef or json
+ca = /config/my-ca.pem  # your own CA, if needed
+```
+
+- Plain udp or tcp only go to a private address (the name is resolved once and that address is used). Anything
+  else needs `tls`, which checks the certificate and its name and needs TLS 1.2 or newer.
+- `rfc5424` puts the fields in structured data; `cef` and `json` are wrapped in a syslog line. Every field is
+  escaped for its format, so a device name can't break a log line or fake a field.
+- These formats are what tools like Wazuh, Graylog, Splunk or Elastic read, but they haven't been tested against
+  any of them. The structured-data ID uses the example enterprise number 32473 from RFC 5612.
+
+To hand history to another tool once, `wifiwho export` prints events (or `--what devices` with `--format csv`):
+
+```bash
+wifiwho export --format cef --days 7 -o events.cef      # json | cef | syslog | csv
+```
+
+## Audit report (PDF and CSV)
+
+`wifiwho audit` turns the history into a report for an audit or a manager: the period, the site and its
+authorisation record, scan counts, every device seen, and every event.
+
+```bash
+wifiwho audit --days 30 -o network-audit.pdf
+wifiwho audit --format csv --site "Head office" -o devices.csv
+wifiwho audit --demo -o sample.pdf     # demo data, marked as a demo on every page
+```
+
+- Only what was recorded: counts come straight from the history file, nothing is estimated.
+- The report **does** contain names, IPs and MACs, so treat it as internal. Files are written readable by you only.
+- The PDF is plain text and boxes: no scripts, links or forms. CSV cells that start with `=`, `+`, `-` or `@` get a
+  leading `'`, so a device name can't run as a spreadsheet formula.
+- PDFs use the built-in Helvetica font, which covers Western European letters; other characters show as `?`.
+
+## Running it with Docker Compose
+
+`compose.yaml` runs the monitor and the dashboard (and, with `--profile central`, the central server):
+
+```bash
+mkdir config
+docker compose run --rm --no-deps monitor monitor --sample > config/monitor.ini   # then edit it
+docker compose up -d
+```
+
+- Each container runs as uid 10001 with a read-only root filesystem, every Linux capability dropped and
+  `no-new-privileges`. History lives in the `wifiwho-data` volume (mode 0700); `./config` is mounted read-only.
+- Secrets go in `.env` (see `.env.example`), never in `monitor.ini` or the image.
+- It uses the host's network, so it's Linux only, and the dashboard still listens on 127.0.0.1.
+- Without root, `ping` needs the host to allow it (`sysctl net.ipv4.ping_group_range="0 2147483647"`, the default
+  on many distributions). Otherwise devices are still found from the ARP table, just less reliably.
 
 ## Which box is my router and modem/ONT?
 

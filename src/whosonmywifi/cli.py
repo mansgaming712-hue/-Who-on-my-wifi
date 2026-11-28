@@ -20,8 +20,8 @@ from .render import Style, render_evidence, render_summary, render_table, suppor
 from .store import Store
 
 COMMANDS = (
-    "scan", "web", "watch", "monitor", "history", "report", "known", "rooms", "users", "path", "central", "speedtest", "update-oui",
-    "plugins",
+    "scan", "web", "watch", "monitor", "history", "export", "audit", "report", "known", "rooms", "users", "path", "snmp",
+    "central", "speedtest", "update-oui", "plugins",
 )  # fmt: skip
 
 
@@ -124,6 +124,7 @@ def build_parser() -> argparse.ArgumentParser:
     mo = sub.add_parser("monitor", parents=[common], help="always-on monitoring with history and alerts (needs a config)")
     mo.add_argument("--config", metavar="FILE", help="config file (default: monitor.ini in the app's config folder)")
     mo.add_argument("--init", action="store_true", help="write a sample config to edit, then exit")
+    mo.add_argument("--sample", action="store_true", help="print the sample config (e.g. > config/monitor.ini), then exit")
     mo.add_argument("--once", action="store_true", help="scan once and exit (for cron or a systemd timer)")
     mo.add_argument("--test-alert", action="store_true", help="send one test message to every configured channel")
     mo.add_argument("--demo", action="store_true", help="use fake demo devices instead of scanning")
@@ -133,6 +134,25 @@ def build_parser() -> argparse.ArgumentParser:
     hi.add_argument("--config", metavar="FILE", help="read the history path from this config")
     hi.add_argument("--days", type=_ranged(float, 0.01, 3650), default=7, help="how far back for events and scans (default 7)")
     hi.add_argument("--json", action="store_true", help="print JSON")
+
+    ex = sub.add_parser("export", parents=[common], help="monitor events for a SIEM (JSON lines, CEF, syslog) or CSV")
+    ex.add_argument("--format", choices=["json", "cef", "syslog", "csv"], default="json", help="output format (default json)")
+    ex.add_argument(
+        "--what", choices=["events", "devices"], default="events", help="csv only: events or devices (default events)"
+    )
+    ex.add_argument("--days", type=_ranged(float, 0.01, 3650), default=7, help="how far back (default 7)")
+    ex.add_argument("--site", default="", help="only this site (central server history)")
+    ex.add_argument("--config", metavar="FILE", help="read the history path from this config")
+    ex.add_argument("-o", "--output", default="", metavar="FILE", help="write to a file instead of the screen")
+    ex.add_argument("--demo", action="store_true", help="export made-up demo history")
+
+    au = sub.add_parser("audit", parents=[common], help="audit report from the monitor's history (PDF or CSV)")
+    au.add_argument("--format", choices=["pdf", "csv"], default="pdf", help="pdf (default) or csv (one row per device)")
+    au.add_argument("--days", type=_ranged(float, 0.01, 3650), default=30, help="how far back (default 30)")
+    au.add_argument("--site", default="", help="only this site (central server history)")
+    au.add_argument("--config", metavar="FILE", help="config with the [site] record and history path")
+    au.add_argument("-o", "--output", default="", metavar="FILE", help="file name (default network-audit.pdf or .csv)")
+    au.add_argument("--demo", action="store_true", help="a report from made-up demo history")
 
     rp = sub.add_parser("report", parents=[common], help="make a shareable WiFi Report Card (SVG)")
     _add_scan_args(rp)
@@ -168,6 +188,11 @@ def build_parser() -> argparse.ArgumentParser:
     pa = sub.add_parser("path", parents=[common], help="trace the first hops to the internet (router, ISP modem/ONT, ISP)")
     pa.add_argument("--json", action="store_true", help="print JSON")
     pa.add_argument("--demo", action="store_true", help="show a made-up example path")
+
+    sn = sub.add_parser("snmp", parents=[common], help="read-only: a switch's LLDP neighbours and which port each device is on")
+    sn.add_argument("host", nargs="?", default="", help="the switch's private IPv4 address")
+    sn.add_argument("--json", action="store_true", help="print JSON")
+    sn.add_argument("--demo", action="store_true", help="show a made-up switch")
 
     ce = sub.add_parser("central", parents=[common], help="multi-site: receive scans from each site's monitor")
     ce.add_argument("action", choices=["serve", "add", "rotate", "remove", "list"])
@@ -576,6 +601,9 @@ def cmd_monitor(args, t: T) -> int:
     from .history import History
     from .monitor import Monitor
 
+    if args.sample:
+        sys.stdout.write(cfgmod.SAMPLE)
+        return 0
     if args.init:
         path = Path(args.config).expanduser() if args.config else cfgmod.default_path()
         if not cfgmod.write_sample(path):
@@ -593,7 +621,10 @@ def cmd_monitor(args, t: T) -> int:
             print(t("alert_none"), file=sys.stderr)
             return 1
         ok, failed = alerts.deliver(
-            channels, t("alert_test_subject", site=cfg.site.name), t("alert_test", site=cfg.site.name), {"test": True}
+            channels,
+            t("alert_test_subject", site=cfg.site.name),
+            t("alert_test", site=cfg.site.name),
+            {"test": True, "site": cfg.site.name},
         )
         for name in ok:
             print(t("alert_sent", channel=name))
@@ -683,6 +714,88 @@ def cmd_history(args, t: T) -> int:
         else:
             sent = f"  → {r['delivered']}" if r["delivered"] else ""
             print(f"{stamp(r['ts'])}  {t('ev_' + r['kind']):<14} {r['name'] or '-'}  {r['ip']}  {r['mac']}{sent}")
+    return 0
+
+
+def _open_history(args, t: T):
+    """(History or None, [site] record) for export and audit. Demo history is made up and in memory."""
+    from pathlib import Path
+
+    from . import config as cfgmod
+    from .history import History
+
+    if args.demo:
+        from .demo import demo_db
+
+        return demo_db(args.lang, hours=24, preset="office"), {}
+    record: dict = {}
+    if args.config or cfgmod.default_path().exists():
+        _, cfg = _load_config(args, t)
+        db = cfg.history_file()
+        record = {"authorized": cfg.site.authorized, "authorized_by": cfg.site.authorized_by, "network": cfg.site.network}
+    else:
+        db = cfgmod.MonitorConfig().history_file()
+    if not Path(db).exists():
+        return None, record
+    return History(db), record
+
+
+def _write_private(path: str, data: bytes) -> None:
+    """Write a report that names devices: readable by this user only, like the history file itself."""
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    if hasattr(os, "fchmod"):
+        os.fchmod(fd, 0o600)  # also when the file was already there with a wider mode
+    with os.fdopen(fd, "wb") as f:
+        f.write(data)
+
+
+def cmd_export(args, t: T) -> int:
+    from . import siem
+    from .auditreport import collect, to_csv
+
+    hist, _ = _open_history(args, t)
+    if hist is None:
+        print(t("hist_empty"), file=sys.stderr)
+        return 1
+    since = time.time() - args.days * 86400
+    site = args.site or None
+    if args.format == "csv":
+        data = collect(hist, since, site=site)
+        empty = not data["devices"] if args.what == "devices" else not data["events"]
+        text = to_csv(data, args.what)
+    else:
+        events = [e.to_dict() for e in hist.events(since, site=site, limit=1_000_000)]
+        demo = bool(args.demo or hist.db.execute("SELECT MAX(demo) FROM scans WHERE started >= ?", (since,)).fetchone()[0])
+        empty = not events
+        text = "".join(
+            line + "\n" for line in siem.export_lines(events, "rfc5424" if args.format == "syslog" else args.format, demo)
+        )
+    hist.close()
+    if empty:
+        print(t("export_none"), file=sys.stderr)
+    if args.output:
+        _write_private(args.output, text.encode("utf-8"))
+        print(t("audit_written", path=args.output), file=sys.stderr)
+    else:
+        sys.stdout.write(text)
+    return 0
+
+
+def cmd_audit(args, t: T) -> int:
+    from .auditreport import collect, to_csv, to_pdf
+
+    hist, record = _open_history(args, t)
+    if hist is None:
+        print(t("hist_empty"), file=sys.stderr)
+        return 1
+    data = collect(hist, time.time() - args.days * 86400, site=args.site or None)
+    hist.close()
+    if args.demo:
+        data["demo"] = True
+    out = args.output or ("network-audit.csv" if args.format == "csv" else "network-audit.pdf")
+    body = to_csv(data, "devices").encode("utf-8-sig") if args.format == "csv" else to_pdf(data, t, record)
+    _write_private(out, body)
+    print(t("audit_written", path=out))
     return 0
 
 
@@ -890,6 +1003,101 @@ def _read_new_password(args, t: T) -> str:
     return first
 
 
+def _device_names(store: Store | None) -> dict[str, str]:
+    """MAC -> the name a person would recognise: their label first, then the name the monitor last saw."""
+    names: dict[str, str] = {}
+    try:
+        from . import config as cfgmod
+        from .history import History
+
+        db = cfgmod.MonitorConfig().history_file()
+        if db.exists():
+            hist = History(db)
+            names.update({d["mac"]: d["last_name"] for d in hist.devices() if d["last_name"]})
+            hist.close()
+    except Exception:  # names are a nicety; a damaged history file must not stop the command
+        pass
+    if store is not None:
+        names.update({normalize_mac(m) or m: v for m, v in store.known.items()})
+    return names
+
+
+def cmd_snmp(args, t: T) -> int:
+    from . import snmp
+
+    reasons = {"not an IPv4 address": "snmp_e_ip", "not a private address": "snmp_e_private", "timed out": "snmp_e_timeout"}
+
+    def why(exc: Exception) -> str:
+        msg = str(exc)
+        if msg.startswith("no answer"):
+            return t("snmp_e_noanswer")
+        return t(reasons[msg]) if msg in reasons else safe_text(msg, 120)
+
+    if args.demo:
+        from .demo import demo_result, demo_switch
+
+        info = demo_switch(args.lang)
+        names = {d.mac: d.display_name for d in demo_result(args.lang, with_bandwidth=False).devices}
+    else:
+        try:
+            host = snmp.check_host(args.host)
+        except snmp.SnmpError as exc:
+            print(t("snmp_err", host=safe_text(args.host, 60) or "-", err=why(exc)), file=sys.stderr)
+            return 1
+        try:
+            community = snmp.community_from_env()
+        except snmp.SnmpError:
+            print(t("snmp_no_community", env=snmp.COMMUNITY_ENV), file=sys.stderr)
+            return 1
+        try:
+            info = snmp.read_switch(host, community)
+        except (snmp.SnmpError, OSError) as exc:
+            print(t("snmp_err", host=host, err=why(exc)), file=sys.stderr)
+            return 1
+        names = _device_names(Store())
+    for port in info["ports"]:
+        port["devices"] = [{"mac": m, "name": names.get(m, "")} for m in port["macs"]]
+    if args.json:
+        print(json.dumps(info, indent=2, ensure_ascii=False))
+        return 0
+    up = info.get("uptime_s")
+    name = info["name"] or info["host"]
+    title = (
+        t("snmp_title", name=name, host=info["host"], days=up // 86400, hours=up % 86400 // 3600)
+        if up is not None
+        else t("snmp_title_noup", name=name, host=info["host"])
+    )
+    print(title + (f"  [{t('demo_badge')}]" if info.get("demo") else ""))
+    if info["description"]:
+        print(f"  {info['description']}")
+    print()
+    print(t("snmp_neigh_h"))
+    for n in info["neighbours"]:
+        print(
+            t(
+                "snmp_neigh_line",
+                local=n["local_port"],
+                name=n.get("name") or n.get("chassis") or "-",
+                port=n.get("port_desc") or n.get("port") or "-",
+            )
+        )
+    if not info["neighbours"]:
+        print(t("snmp_neigh_none"))
+    print()
+    print(t("snmp_ports_h"))
+    for port in info["ports"]:
+        devs = port["devices"]
+        if len(devs) > 4:
+            print(t("snmp_port_many", port=port["name"], n=len(devs)))
+        else:
+            print(t("snmp_port_line", port=port["name"], devices=", ".join(d["name"] or d["mac"] for d in devs)))
+    if not info["ports"]:
+        print(t("snmp_ports_none"))
+    print()
+    print(t("snmp_note"))
+    return 0
+
+
 def cmd_central(args, t: T) -> int:
     from .auth import audit
     from .central import AGENT_ENV, AgentStore, Central, central_server
@@ -1061,11 +1269,14 @@ def main(argv: list[str] | None = None) -> int:
         "watch": cmd_watch,
         "monitor": cmd_monitor,
         "history": cmd_history,
+        "export": cmd_export,
+        "audit": cmd_audit,
         "report": cmd_report,
         "known": cmd_known,
         "users": cmd_users,
         "rooms": cmd_rooms,
         "path": cmd_path,
+        "snmp": cmd_snmp,
         "central": cmd_central,
         "speedtest": cmd_speedtest,
         "update-oui": cmd_update_oui,

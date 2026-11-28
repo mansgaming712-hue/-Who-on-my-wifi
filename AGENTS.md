@@ -33,7 +33,7 @@ Bahasa Indonesia.
 
 ```
 src/whosonmywifi/
-  cli.py          argparse entry point: scan (default), web, watch, monitor, history, report, known, rooms, users, central, path, speedtest, update-oui, plugins
+  cli.py          argparse entry point: scan (default), web, watch, monitor, history, report, known, rooms, users, central, path, speedtest, export, audit, snmp, update-oui, plugins
   netinfo.py      local IP, prefix, gateway; HOME_RANGES; clamp to /24
   discover.py     ping + UDP poke sweep, ARP table parsers (Linux/macOS/Windows), reverse DNS, port check
   mdns.py         tiny unicast mDNS PTR lookup (names like "Ayu-MacBook-Air")
@@ -54,6 +54,10 @@ src/whosonmywifi/
   config.py       monitor.ini (configparser): [site] authorisation record, alerts, router, history; no secrets
   history.py      SQLite history: scans, sightings, devices, events (traffic NULL unless a router measured it)
   alerts.py       Telegram / email (SMTP) / JSON webhook channels; secrets only from env vars
+  siem.py         event formats (JSON, CEF, RFC 5424) and the syslog channel (udp/tcp to private addresses, or TLS)
+  snmp.py         read-only SNMP v2c client (Get/GetBulk only): switch ports, MAC table, LLDP neighbours
+  auditreport.py  audit report data from history, CSV (formula-safe) and PDF
+  pdf.py          tiny dependency-free PDF writer (Helvetica, text, boxes, lines; no active content)
   monitor.py      `monitor` command: scheduled scans, PresenceTracker, events, alert delivery
   central.py      multi-site: agent tokens (hash only), report checks, central server, agent reporter with queue
   web.py          ThreadingHTTPServer dashboard + JSON API (login checks when --business; lan_server() = --lan, HTTPS only)
@@ -66,6 +70,7 @@ src/whosonmywifi/
 tests/            pytest, no network needed (conftest isolates WHOSONMYWIFI_HOME)
 docs/             MIKROTIK.md, ROUTER_PLUGINS.md, GOOD_FIRST_ISSUES.md, ROADMAP.md, TESTING.md, img/
 promo/            Remotion promo video source (Node; not part of the Python package)
+Dockerfile        multi-stage image, runs as uid 10001; compose.yaml: monitor, dashboard, central (read-only, no caps)
 ```
 
 ## Commands

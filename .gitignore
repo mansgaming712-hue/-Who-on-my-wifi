@@ -47,3 +47,8 @@ audit.log
 monitor.ini
 router*.ini
 .wifiwho/
+
+# Docker Compose config folder and exported reports (they name devices)
+config/
+network-audit*.pdf
+network-audit*.csv

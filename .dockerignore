@@ -9,3 +9,12 @@ promo
 docs
 tests
 *.svg
+.env
+.env.*
+config
+*.pem
+*.key
+*.db
+*.pdf
+*.csv
+.mypy_cache

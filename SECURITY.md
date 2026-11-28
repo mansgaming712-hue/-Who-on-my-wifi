@@ -115,6 +115,35 @@ no bugs. Last full review: 2026-11-28.
 - *Tests:* `test_ontdetect.py` (sample pages, redirects off the box, loops, size cap, slow box, hostile pages, only
   private addresses).
 
+**Switches over SNMP** (`wifiwho snmp`)
+
+- Read only: the encoder only builds Get, GetNext and GetBulk and refuses anything else; there is no Set.
+  Only private IPv4 switches; the community comes only from `WHOSONMYWIFI_SNMP_COMMUNITY` and is never stored.
+- Replies are parsed as untrusted: every length is bounds-checked, OIDs and integers have size limits, the request
+  id is random and must match, only the switch's own address and port is listened to, and a walk stops at 5,000
+  rows, 30 seconds, or an OID that doesn't move forward. Text from the switch goes through `safe_text`.
+  *Tests:* `test_snmp.py` (3,000 mutated packets, a looping fake switch, stray packets past the deadline).
+
+**Syslog / SIEM and exports** (`[syslog]`, `wifiwho export`)
+
+- Plain udp/tcp syslog only to a private address, resolved once and used as resolved (no DNS rebinding); anything
+  else needs TLS 1.2+ with the certificate and its name checked.
+- Every field is cleaned, then escaped for its format (CEF header and extensions, RFC 5424 structured data, JSON),
+  so a device name can't add a field or a second log line. Demo events are marked as demo. *Tests:*
+  `test_siem_audit.py`.
+
+**Audit reports** (`wifiwho audit`, `export --format csv`)
+
+- Counts come only from the history file. Reports contain names, IPs and MACs and are written with mode 0600 (also
+  when the file was already there). CSV cells that could start a formula get a leading `'`. The PDF writer escapes
+  text and writes no scripts, links, forms or embedded files. *Tests:* `test_siem_audit.py`.
+
+**Container** (`Dockerfile`, `compose.yaml`)
+
+- Runs as uid 10001, not root; Compose adds a read-only root filesystem, `cap_drop: ALL`, `no-new-privileges` and a
+  tmpfs `/tmp`. The data volume is mode 0700 and `./config` is mounted read-only. `.env`, keys, databases and
+  reports are kept out of the image by `.dockerignore`. CI builds the image and runs it this way.
+
 **Business-mode login** (`wifiwho web --business`; home mode has no login)
 
 - Passwords: 10 to 1,024 characters, stored only as scrypt hashes (N=2^15, r=8, p=1, random 16-byte salt), or
@@ -196,6 +225,15 @@ no bugs. Last full review: 2026-11-28.
 - Identification first contacted every private hop on the path; private hops past your modem usually belong to the
   ISP, so it now stops at the box right after your router.
 
+**Results of the stage 7 review (SNMP, syslog/SIEM, exports, audit reports, container)**
+
+- Fixed before release: a stream of packets from another address could have kept an SNMP read waiting past its
+  30-second limit; a switch could send a huge integer (now refused); plain syslog checked a name's address and then
+  looked it up again to send, so a name that changed in between could have reached a public address (now resolved
+  once); an export written over an existing file kept that file's wider permissions (now always 0600).
+- A spreadsheet formula in a device name, CEF/syslog field injection and PDF text breaking out of its string were
+  tried in tests and are blocked.
+
 **Known limits and open items**
 
 - Multi-site: the central server has no per-agent IP allow-list and no mutual TLS yet; a leaked token lets someone
@@ -206,7 +244,14 @@ no bugs. Last full review: 2026-11-28.
   certificate can be replaced later without browsers refusing the page.
 - Login lockout is per account and kept in memory, so it resets when the dashboard restarts.
 - The router API on port 8728 sends the login without encryption. Use `--router-ssl` (port 8729) where you can.
-- The Docker image runs as root inside the container so `ping` works without extra setup.
+- The container no longer runs as root, so `ping` inside it needs the host's `net.ipv4.ping_group_range` to allow
+  it; without that, devices are found from the ARP table only. The image has only been built here without its apt
+  packages; CI builds the real one.
+- SNMP is v2c only: the community crosses your LAN in clear text. SNMPv3 isn't supported yet. Not tested against a
+  real switch, only a fake one.
+- The syslog structured-data ID uses the RFC 5612 example enterprise number (32473), not a registered one. The
+  formats haven't been tested against a real SIEM.
+- Audit reports contain names, IPs and MACs; handle them as internal documents.
 - Anyone who can log in to the same computer can open the dashboard on `127.0.0.1` while it runs.
 - Tested on CI runners and with recorded sample data. Real routers, ONTs and home networks are tested by hand; see
   [docs/TESTING.md](docs/TESTING.md).
@@ -320,6 +365,35 @@ Review lengkap terakhir: 2026-11-28.
 - *Tes:* `test_ontdetect.py` (contoh halaman, redirect keluar perangkat, loop, batas ukuran, perangkat lambat,
   halaman jahat, cuma alamat privat).
 
+**Switch lewat SNMP** (`wifiwho snmp`)
+
+- Cuma baca: encoder-nya cuma bisa bikin Get, GetNext dan GetBulk dan menolak yang lain; nggak ada Set. Cuma
+  switch dengan IPv4 privat; community cuma dari `WHOSONMYWIFI_SNMP_COMMUNITY` dan nggak pernah disimpan.
+- Balasan dibaca sebagai input nggak dipercaya: setiap panjang dicek batasnya, OID dan angka punya batas ukuran,
+  request id acak dan harus cocok, cuma alamat dan port switch itu yang didengar, dan pembacaan berhenti di 5.000
+  baris, 30 detik, atau OID yang nggak maju. Teks dari switch lewat `safe_text`. *Tes:* `test_snmp.py` (3.000 paket
+  yang diacak, switch palsu yang berputar, paket nyasar sampai batas waktu).
+
+**Syslog / SIEM dan ekspor** (`[syslog]`, `wifiwho export`)
+
+- Syslog udp/tcp biasa cuma ke alamat privat, di-resolve sekali dan alamat itu yang dipakai (tanpa DNS rebinding);
+  selain itu wajib TLS 1.2+ dengan sertifikat dan namanya dicek.
+- Setiap isian dibersihkan, lalu di-escape sesuai formatnya (header dan extension CEF, structured data RFC 5424,
+  JSON), jadi nama perangkat nggak bisa menambah isian atau baris log kedua. Kejadian demo ditandai demo. *Tes:*
+  `test_siem_audit.py`.
+
+**Laporan audit** (`wifiwho audit`, `export --format csv`)
+
+- Angkanya cuma dari file riwayat. Laporan berisi nama, IP dan MAC dan ditulis dengan mode 0600 (juga kalau
+  file-nya sudah ada). Sel CSV yang bisa jadi rumus diberi `'` di depan. Penulis PDF meng-escape teks dan nggak
+  menulis script, link, form atau file sisipan. *Tes:* `test_siem_audit.py`.
+
+**Container** (`Dockerfile`, `compose.yaml`)
+
+- Jalan sebagai uid 10001, bukan root; Compose menambah filesystem root read-only, `cap_drop: ALL`,
+  `no-new-privileges` dan `/tmp` tmpfs. Volume data bermode 0700 dan `./config` di-mount read-only. `.env`, kunci,
+  database dan laporan dijauhkan dari image lewat `.dockerignore`. CI mem-build image dan menjalankannya begini.
+
 **Login mode bisnis** (`wifiwho web --business`; mode rumah tanpa login)
 
 - Password: 10 sampai 1.024 karakter, cuma disimpan sebagai hash scrypt (N=2^15, r=8, p=1, salt acak 16 byte),
@@ -401,6 +475,15 @@ Review lengkap terakhir: 2026-11-28.
 - Awalnya identifikasi menghubungi semua hop privat di jalur; hop privat setelah modem biasanya milik ISP, jadi
   sekarang berhenti di perangkat tepat setelah router kamu.
 
+**Hasil review tahap 7 (SNMP, syslog/SIEM, ekspor, laporan audit, container)**
+
+- Diperbaiki sebelum rilis: aliran paket dari alamat lain bisa bikin pembacaan SNMP menunggu lewat batas 30
+  detiknya; switch bisa mengirim angka raksasa (sekarang ditolak); syslog biasa mengecek alamat sebuah nama lalu
+  mencarinya lagi waktu kirim, jadi nama yang berubah di antaranya bisa sampai ke alamat publik (sekarang di-resolve
+  sekali); ekspor yang menimpa file lama mempertahankan izin file itu yang lebih longgar (sekarang selalu 0600).
+- Rumus spreadsheet di nama perangkat, injeksi isian CEF/syslog, dan teks PDF yang keluar dari string-nya sudah
+  dicoba di tes dan diblokir.
+
 **Batasan dan yang belum**
 
 - Multi-lokasi: server pusat belum punya daftar IP agen yang diizinkan dan belum mutual TLS; token yang bocor
@@ -412,7 +495,14 @@ Review lengkap terakhir: 2026-11-28.
   sertifikat self-signed bisa diganti nanti tanpa browser menolak halamannya.
 - Kunci login per akun disimpan di memori, jadi ke-reset waktu dashboard di-restart.
 - API router di port 8728 mengirim login tanpa enkripsi. Pakai `--router-ssl` (port 8729) kalau bisa.
-- Image Docker jalan sebagai root di dalam container supaya `ping` jalan tanpa pengaturan tambahan.
+- Container nggak lagi jalan sebagai root, jadi `ping` di dalamnya butuh `net.ipv4.ping_group_range` di host yang
+  mengizinkan; tanpa itu, perangkat cuma ketemu dari tabel ARP. Image-nya di sini cuma di-build tanpa paket apt-nya;
+  CI yang mem-build versi aslinya.
+- SNMP baru v2c: community lewat LAN tanpa enkripsi. SNMPv3 belum didukung. Belum dites ke switch asli, cuma switch
+  palsu.
+- ID structured data syslog pakai nomor enterprise contoh dari RFC 5612 (32473), bukan nomor terdaftar. Formatnya
+  belum dites ke SIEM asli.
+- Laporan audit berisi nama, IP dan MAC; perlakukan sebagai dokumen internal.
 - Siapa pun yang bisa login ke komputer yang sama bisa membuka dashboard di `127.0.0.1` selama dashboard-nya jalan.
 - Dites di runner CI dan dengan contoh data rekaman. Router, ONT dan jaringan rumah asli dites manual; lihat
   [docs/TESTING.md](docs/TESTING.md).

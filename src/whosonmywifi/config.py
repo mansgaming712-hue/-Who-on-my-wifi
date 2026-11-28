@@ -74,6 +74,17 @@ to =
 # Optional HMAC-SHA256 signature header with WHOSONMYWIFI_WEBHOOK_SECRET.
 url =
 
+[syslog]
+# Send every event to a syslog collector or SIEM (Wazuh, Graylog, Splunk, Elastic, QRadar...).
+# protocol: udp, tcp or tls. Plain udp/tcp only to a private address; anything else needs tls.
+host =
+port =
+protocol = udp
+# format: rfc5424 (fields in structured data), cef, or json
+format = rfc5424
+# Your own CA certificate (PEM) for tls, if the collector's certificate isn't from a public CA.
+ca =
+
 [router]
 # Optional, read-only: per-device traffic from a MikroTik. Password: WHOSONMYWIFI_ROUTER_PASSWORD.
 type = mikrotik
@@ -121,6 +132,15 @@ class EmailConfig:
 
 
 @dataclass
+class SyslogConfig:
+    host: str = ""
+    port: int = 514
+    protocol: str = "udp"  # udp | tcp | tls
+    format: str = "rfc5424"  # rfc5424 | cef | json
+    ca: str = ""
+
+
+@dataclass
 class RouterConfig:
     type: str = "mikrotik"
     host: str = ""
@@ -151,6 +171,7 @@ class MonitorConfig:
     retain_days: int = 90
     central_url: str = ""
     central_ca: str = ""
+    syslog: SyslogConfig = field(default_factory=SyslogConfig)
 
     def history_file(self) -> Path:
         return self.history_path or (config_dir() / "history.db")
@@ -195,7 +216,7 @@ def parse(text: str, path: Path | None = None) -> MonitorConfig:
         cp.read_string(text)
     except configparser.Error as exc:
         raise ConfigError(str(exc).splitlines()[0]) from exc
-    for name in ("site", "scan", "alerts", "telegram", "email", "webhook", "router", "central", "history"):
+    for name in ("site", "scan", "alerts", "telegram", "email", "webhook", "syslog", "router", "central", "history"):
         if not cp.has_section(name):
             cp.add_section(name)
     for sec in cp.sections():
@@ -249,6 +270,21 @@ def parse(text: str, path: Path | None = None) -> MonitorConfig:
     cfg.webhook_url = cp["webhook"].get("url", fallback="").strip()
     if cfg.webhook_url and not cfg.webhook_url.startswith(("https://", "http://")):
         raise ConfigError("[webhook] url: must start with https:// or http://")
+
+    sy = cp["syslog"]
+    cfg.syslog = SyslogConfig(
+        host=sy.get("host", fallback="").strip(),
+        port=_int(sy, "port", 0, 1, 65535) or 0,
+        protocol=(sy.get("protocol", fallback="udp").strip() or "udp").lower(),
+        format=(sy.get("format", fallback="rfc5424").strip() or "rfc5424").lower(),
+        ca=sy.get("ca", fallback="").strip(),
+    )
+    if cfg.syslog.protocol not in ("udp", "tcp", "tls"):
+        raise ConfigError("[syslog] protocol: udp, tcp or tls")
+    if cfg.syslog.format not in ("rfc5424", "cef", "json"):
+        raise ConfigError("[syslog] format: rfc5424, cef or json")
+    if not cfg.syslog.port:
+        cfg.syslog.port = 6514 if cfg.syslog.protocol == "tls" else 514
 
     r = cp["router"]
     port = r.get("port", fallback="").strip()

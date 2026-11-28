@@ -202,3 +202,29 @@ def demo_history(lang: str = "en", hours: int = 24, step_minutes: int = 10, pres
     out = hist.overview(time.time() - hours * 3600 - step_minutes * 30, site=site or None)  # half a step of slack
     hist.close()
     return out
+
+
+def demo_switch(lang: str = "en") -> dict:
+    """A made-up managed switch for ``wifiwho snmp --demo``: the shape ``snmp.read_switch`` returns, demo devices' MACs."""
+    macs = {ip: mac for ip, mac, *_ in _DEMO}
+    ports = [
+        (2, ["192.168.88.10"]),
+        (3, ["192.168.88.11", "192.168.88.21", "192.168.88.22", "192.168.88.23", "192.168.88.66"]),
+        (5, ["192.168.88.50"]),
+        (7, ["192.168.88.30", "192.168.88.31"]),
+        (8, ["192.168.88.77"]),
+        (12, ["192.168.88.41"]),
+        (24, ["192.168.88.1", "192.168.88.40"]),
+    ]
+    return {
+        "host": "192.168.88.2",
+        "name": "SW-Lantai-1",
+        "description": "Demo managed switch, 24 ports" if lang == "en" else "Switch demo, 24 port",
+        "uptime_s": 19 * 86400 + 4 * 3600,
+        "neighbours": [
+            {"local_port": "Port 3", "name": "AP-Lantai-1", "port": "eth0", "chassis": "02:00:5e:10:00:03"},
+            {"local_port": "Port 24", "name": "MikroTik-hAP", "port": "ether2", "chassis": macs["192.168.88.1"]},
+        ],
+        "ports": [{"port": p, "name": f"Port {p}", "macs": sorted(macs[ip] for ip in ips)} for p, ips in ports],
+        "demo": True,
+    }

@@ -1,4 +1,4 @@
-"""Alert channels for the monitor: Telegram, email (SMTP) and a JSON webhook. Standard library only.
+"""Alert channels for the monitor: Telegram, email (SMTP), a JSON webhook and syslog (``siem.py``). Standard library only.
 
 Secrets come only from environment variables (see ``config.SECRET_ENV``) and are never logged: errors are
 reported by channel name, without URLs that could contain a bot token.
@@ -133,6 +133,14 @@ def channels_from_config(cfg: MonitorConfig, env: dict[str, str] | None = None) 
             out.append(Email(e.host, e.port, e.sender, e.to, e.user, password, e.starttls))
     if cfg.webhook_url:
         out.append(Webhook(cfg.webhook_url, env.get(SECRET_ENV["webhook"], "")))
+    if cfg.syslog.host:
+        from .siem import Syslog
+
+        sy = cfg.syslog
+        try:
+            out.append(Syslog(sy.host, sy.port, sy.protocol, sy.format, sy.ca))
+        except (OSError, ValueError):
+            problems.append(f"syslog: can't read the CA file {sy.ca}")
     return out, problems
 
 

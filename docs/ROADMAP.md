@@ -37,22 +37,24 @@ estimated.
 - Multi-site: agents report to a central server with a token per site; Sites view with each site's state
   (`central`, `[central]`).
 - Router and modem/ONT brand, model and firmware, read without signing in, with source and confidence.
+- Switches over SNMP v2c (read only): which port each device is on, and LLDP neighbours (`snmp`).
+- Events to syslog or a SIEM (RFC 5424, CEF or JSON over udp, tcp or TLS), and `export` for history.
+- PDF and CSV audit reports (`audit`).
+- Docker image as a non-root user, and Docker Compose for the monitor, dashboard and central server.
 
 ### Next
 
 1. **ONT stats plugins:** read-only optical power, line state and leases for common fibre ONTs (Huawei, ZTE,
    FiberHome). Their pages differ per ISP firmware and need a sign-in, so each one needs pages captured from a real
    ONT first. Samples are welcome in an issue (with addresses, MACs and serial numbers removed).
-2. **Topology below the router:** which access point or switch port each device is on, from LLDP and SNMP where
-   the gear supports it.
+2. **Topology map:** draw the switch ports and LLDP neighbours from `snmp` in the dashboard, and follow them past
+   the first switch.
 3. **Port checks and alerts on latency:** a device or service that stops answering, or gets slow, raises an alert.
 
 ### Planned
 
-- SNMP v2c/v3 polling (read-only) for interface counters, uptime and LLDP neighbours.
-- Syslog intake and SIEM export (JSON lines, CEF, syslog).
-- PDF and CSV audit reports.
-- Docker Compose for the monitor and central server.
+- SNMPv3 (read only, with authentication and encryption), and interface counters from switches.
+- Receiving syslog from routers and access points.
 - More router plugins (OpenWrt, TP-Link, UniFi-compatible controllers) through the plugin system.
 
 ### Won't do
@@ -96,22 +98,24 @@ nggak pernah menyerang atau memutus perangkat, router cuma dibaca, dan angka yan
 - Multi-lokasi: agen lapor ke server pusat dengan token per lokasi; tampilan Lokasi dengan keadaan tiap lokasi
   (`central`, `[central]`).
 - Merek, model dan firmware router dan modem/ONT, dibaca tanpa login, beserta sumber dan tingkat keyakinannya.
+- Switch lewat SNMP v2c (cuma baca): perangkat ada di port mana, dan tetangga LLDP (`snmp`).
+- Kejadian ke syslog atau SIEM (RFC 5424, CEF atau JSON lewat udp, tcp atau TLS), dan `export` untuk riwayat.
+- Laporan audit PDF dan CSV (`audit`).
+- Image Docker sebagai user biasa (bukan root), dan Docker Compose untuk monitor, dashboard dan server pusat.
 
 ### Berikutnya
 
 1. **Plugin statistik ONT:** baca-saja untuk daya optik, status jalur dan lease ONT fiber yang umum (Huawei, ZTE,
    FiberHome). Halamannya beda per firmware ISP dan butuh login, jadi tiap plugin butuh contoh halaman dari ONT asli
    dulu. Contohnya boleh dikirim lewat issue (alamat, MAC dan nomor seri dihapus dulu).
-2. **Topologi di bawah router:** perangkat nyambung ke access point atau port switch mana, dari LLDP dan SNMP kalau
-   perangkatnya mendukung.
+2. **Peta topologi:** gambar port switch dan tetangga LLDP dari `snmp` di dashboard, dan ikuti terus lewat switch
+   pertama.
 3. **Cek port dan alert latency:** perangkat atau layanan yang berhenti menjawab, atau jadi lambat, memicu alert.
 
 ### Direncanakan
 
-- Polling SNMP v2c/v3 (cuma baca) untuk counter interface, uptime dan tetangga LLDP.
-- Terima syslog dan ekspor ke SIEM (JSON lines, CEF, syslog).
-- Laporan audit PDF dan CSV.
-- Docker Compose untuk monitor dan server pusat.
+- SNMPv3 (cuma baca, dengan autentikasi dan enkripsi), dan counter interface dari switch.
+- Menerima syslog dari router dan access point.
 - Plugin router lain (OpenWrt, TP-Link, controller yang kompatibel UniFi) lewat sistem plugin.
 
 ### Nggak akan dibuat

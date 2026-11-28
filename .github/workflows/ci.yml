@@ -72,6 +72,22 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
+  docker:
+    name: container (non-root)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t whos-on-my-wifi:local .
+      - name: Runs as user 10001, read-only, with no capabilities
+        run: |
+          test "$(docker run --rm --entrypoint id whos-on-my-wifi:local -u)" = "10001"
+          hard="--read-only --cap-drop ALL --security-opt no-new-privileges:true --tmpfs /tmp"
+          docker run --rm $hard whos-on-my-wifi:local --demo --lang en --no-color
+          docker run --rm $hard whos-on-my-wifi:local snmp --demo --lang id
+          docker run --rm $hard -v ci-data:/data whos-on-my-wifi:local audit --demo -o /data/audit.pdf
+      - name: Compose file is valid
+        run: mkdir -p config && docker compose config -q
+
   test:
     strategy:
       fail-fast: false
