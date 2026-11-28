@@ -32,7 +32,14 @@ wifiwho web --demo # same, with fake devices
 - **Optional AI guess** for devices the rules can't identify. Off by default.
 - **English and Bahasa Indonesia** in the terminal and the dashboard.
 
-<img src="docs/img/dashboard-en.png" alt="Dashboard: radar map on the left, device list on the right, demo data" width="100%">
+<img src="docs/img/dashboard-en.png" alt="Dashboard overview in light mode: radar map, four key figures and the device list, demo data" width="100%">
+
+<p>
+<img src="docs/img/devices-dark-en.png" alt="Devices view in dark mode: a sortable table with type, IP, vendor, ping, traffic and status, demo data" width="74%">
+<img src="docs/img/phone-en.png" alt="The dashboard on a phone, dark mode, demo data" width="22%">
+</p>
+
+All screenshots use the built-in demo data (`--demo`), which the dashboard labels "Demo data" on every view.
 
 ## Install
 
@@ -142,6 +149,36 @@ What it can't see, so you know where it may be wrong:
 - **Other networks:** it only sees the network this computer is on. Devices on a guest network or another VLAN aren't visible.
 - **IPv6-only networks:** it needs an IPv4 address on this computer. On an IPv6-only network it says it can't find the network.
 - **DHCP fingerprints:** only the vendor class (option 60) is read, from MikroTik leases. iPhones, Macs and most smart-home gear send none. The full option 55 list isn't available through the router API, so it isn't used.
+
+## For offices and enterprises: what's there, and what isn't
+
+The same tool scales from one home to several offices. Everything below is free and open source, runs on your own
+computers and sends nothing to us. It's built and tested in CI, but it hasn't been run in a large company yet, so
+try it on one site first.
+
+<img src="docs/img/sites-en.png" alt="Sites view: each office's status, devices in the last scan, router reachability, ping and new devices, demo data" width="100%">
+
+| Need | What you get | Section |
+| --- | --- | --- |
+| Watch every site 24/7 | Scheduled scans, history, alerts (Telegram, email, webhook) | [Always-on monitoring](#always-on-monitoring-office-and-up) |
+| Who may see the dashboard | Local accounts, admin and viewer roles, audit log, HTTPS on the LAN | [Business mode](#business-mode-sign-in-and-roles) |
+| Several offices in one view | Agents report to a central server, one token per site | [Several sites](#several-sites-multi-site) |
+| Which switch port a device is on | Read-only SNMP v2c and LLDP | [Switches](#switches-which-port-is-each-device-on-snmp-lldp) |
+| Logs in your SIEM | Syslog (RFC 5424, CEF, JSON) over udp, tcp or TLS | [SIEM](#logs-to-your-siem-syslog-cef-json) |
+| Evidence for an audit | PDF and CSV reports from the history | [Audit report](#audit-report-pdf-and-csv) |
+| Run it as a service | Non-root Docker image and Compose file | [Docker Compose](#running-it-with-docker-compose) |
+
+<p align="center"><img src="docs/img/audit-en.png" alt="Top of a network audit report PDF: period, demo-data banner, key figures and the start of the devices table" width="600"></p>
+
+**Not there yet**, so you can plan around it:
+
+- No single sign-on (SAML, OIDC, LDAP) and no two-factor sign-in; accounts are local to each dashboard.
+- SNMP is v2c only (no v3), and nothing has been tested against real switches, real SIEMs or ISP modems from here.
+- One scan covers at most 1,024 addresses (bigger ranges are cut to the /24 around the computer). For a bigger
+  network, run one agent per segment and use the central server.
+- No high availability for the central server, and no per-agent IP allow-list or mutual TLS.
+- No certifications (SOC 2, ISO 27001) and no paid support. Security reports go through [SECURITY.md](SECURITY.md).
+- It sees devices and, with a MikroTik, their traffic. It isn't a firewall, an IDS or a replacement for your NAC.
 
 ## Always-on monitoring (office and up)
 

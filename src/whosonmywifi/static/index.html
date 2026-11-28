@@ -305,6 +305,7 @@
   </nav>
   <div class="spacer"></div>
   <span id="scanstate" aria-live="polite"></span>
+  <span id="demotag" class="demo" hidden></span>
   <button class="primary ctrl" id="rescan"><span data-t="w_rescan"></span></button>
   <details class="menu ctrl" id="more">
     <summary class="btn" data-t="w_more"></summary>
@@ -655,6 +656,9 @@ function render() {
   const state = document.getElementById("scanstate");
   state.textContent = S.scanning ? t("w_scanning") : (res ? t("w_last", { s: ago }) : "");
   state.classList.toggle("busy", !!S.scanning);
+  const demotag = document.getElementById("demotag");  // demo data is labelled on every view, not only the overview
+  demotag.hidden = !(res && res.demo);
+  demotag.textContent = t("w_demo");
   document.querySelector('[data-view="rooms"]').hidden = !roomsOn();
   if (view === "rooms" && !roomsOn()) setView("overview");
   document.querySelector('[data-view="sites"]').hidden = !sitesOn();
@@ -686,8 +690,7 @@ function renderOverview() {
     `<span><b>${devs.length}</b>${esc(t("w_total"))}</span>` +
     `<span class="w"><b>${unk}</b>${esc(t("w_unknown"))}</span>` +
     (nw ? `<span class="a"><b>${nw}</b>${esc(t("w_new"))}</span>` : "") +
-    `<span>${esc(res.network)}</span>` +
-    (res.demo ? `<span class="demo">${esc(t("w_demo"))}</span>` : "");
+    `<span>${esc(res.network)}</span>`;  // demo data is labelled in the header, on every view
   document.getElementById("bwnote").textContent = res.bandwidth_source
     ? t("bw_mikrotik", { source: res.bandwidth_source, secs: res.bandwidth_seconds }) : t("bw_unavailable");
   const g = devs.find(d => d.is_gateway), tot = res.bandwidth_source ? totals(devs) : null;

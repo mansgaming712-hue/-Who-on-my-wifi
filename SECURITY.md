@@ -234,6 +234,12 @@ no bugs. Last full review: 2026-11-28.
 - A spreadsheet formula in a device name, CEF/syslog field injection and PDF text breaking out of its string were
   tried in tests and are blocked.
 
+**Results of the stage 8 review (screenshots, GIF, docs)**
+
+- Every image in `docs/img/` was recorded from `--demo` and checked by eye: no real addresses, names, MACs or
+  tokens. The PNGs carry no camera or location metadata. The dashboard now shows its demo label in the header on
+  every view, not only on the overview.
+
 **Known limits and open items**
 
 - Multi-site: the central server has no per-agent IP allow-list and no mutual TLS yet; a leaked token lets someone
@@ -483,6 +489,12 @@ Review lengkap terakhir: 2026-11-28.
   sekali); ekspor yang menimpa file lama mempertahankan izin file itu yang lebih longgar (sekarang selalu 0600).
 - Rumus spreadsheet di nama perangkat, injeksi isian CEF/syslog, dan teks PDF yang keluar dari string-nya sudah
   dicoba di tes dan diblokir.
+
+**Hasil review tahap 8 (screenshot, GIF, dokumen)**
+
+- Semua gambar di `docs/img/` direkam dari `--demo` dan dicek manual: nggak ada alamat, nama, MAC atau token
+  asli. PNG-nya nggak membawa metadata kamera atau lokasi. Dashboard sekarang menampilkan label demo di header di
+  setiap tampilan, bukan cuma di ringkasan.
 
 **Batasan dan yang belum**
 

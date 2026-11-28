@@ -16,15 +16,22 @@ Bahasa Indonesia.
    Never add an option to scan an arbitrary range or a public IP. The dashboard binds to 127.0.0.1; `--lan` (business
    mode + HTTPS + this computer's private address) is the only exception. Never bind to 0.0.0.0.
 2. **Look, don't touch.** No attacks, deauth, kicking/blocking devices, ARP spoofing, password guessing, traffic
-   interception or sniffing. Router plugins are **read-only**: no command that changes router config.
+   interception or sniffing. Router plugins are **read-only**: no command that changes router config. SNMP sends
+   only Get/GetNext/GetBulk (`snmp.request` refuses anything else); never add a Set. Router/ONT identification
+   never signs in or tries passwords.
 3. **No fake numbers.** If something can't be measured (bandwidth without a router plugin), show that it's
-   unavailable. Never estimate or invent values. Fake data only in `demo.py`, and the UI says it's a demo.
+   unavailable. Never estimate or invent values. Fake data only in `demo.py`, and the UI says it's a demo
+   (the dashboard header on every view, a "Demo mode" line in the terminal, a banner in audit PDFs, `demo` in
+   SIEM events).
 4. **i18n: every user-facing string in English AND Bahasa Indonesia.** That means `i18n.STRINGS["en"]` and
    `["id"]`, the `WEB` object in `static/index.html`, and `report.TEXT`. Placeholders must match.
    `tests/test_i18n.py` enforces it. Don't hard-code English in output.
 5. **Privacy.** Never send MAC addresses or full IPs to an AI provider (`ai.build_payload` only sends vendor,
    hostname, ports and `.last-octet`). The Report Card has no IPs, MACs, hostnames or labels. Never log or save
    router passwords or API keys. The dashboard binds to `127.0.0.1`, checks `Host`, needs `X-Token` on POST.
+   Secrets (router, SMTP, Telegram, webhook, SNMP community, agent token) come only from environment variables;
+   `config.py` rejects them in monitor.ini. Plain syslog only to private addresses, otherwise TLS. Audit reports
+   and exports contain MACs and IPs, so they're written with mode 0600.
 6. **Zero runtime dependencies.** Core = Python standard library only, Python ≥ 3.9. AI SDKs are optional extras
    imported lazily inside their functions.
 7. Never put real MAC addresses, public IPs, passwords or keys in code, tests, fixtures or screenshots.
@@ -98,6 +105,12 @@ CI runs ruff + pytest on Ubuntu, macOS and Windows for Python 3.9 to 3.13.
 - A new router: see `docs/ROUTER_PLUGINS.md`; test against a fake server like `tests/test_mikrotik.py`.
 - Keep the dashboard a single dependency-free HTML file served from the package.
 - Docs that users read come in both languages (README.md + README.id.md; MIKROTIK.md has both sections).
+- Screenshots and GIFs in `docs/img/` come only from `--demo` (`wifiwho web --demo`, `--preset office` for the Sites
+  view), in both languages, with the demo label visible. Re-record them when the dashboard's look changes.
+- Claims in docs stay honest: say what hasn't been tested on real hardware (switches, SIEMs, ISP ONTs), and never
+  claim "zero bugs", "unhackable" or a certification. The README's "For offices and enterprises" section lists
+  what isn't there yet; keep it current.
+- Untrusted binary input (SNMP replies) is parsed with explicit bounds and size limits, and fuzzed in tests.
 
 ## Before you finish
 

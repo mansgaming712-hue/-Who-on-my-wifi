@@ -32,7 +32,14 @@ wifiwho web --demo --lang id # sama, pakai perangkat palsu
 - **Tebakan AI opsional** buat perangkat yang nggak ketebak aturan. Mati secara bawaan.
 - **Bahasa Inggris dan Bahasa Indonesia** di terminal dan dashboard.
 
-<img src="docs/img/dashboard-id.png" alt="Dashboard: peta radar di kiri, daftar perangkat di kanan, data demo" width="100%">
+<img src="docs/img/dashboard-id.png" alt="Ringkasan dashboard mode terang: peta radar, empat angka utama dan daftar perangkat, data demo" width="100%">
+
+<p>
+<img src="docs/img/devices-dark-id.png" alt="Tampilan Perangkat mode gelap: tabel yang bisa diurutkan berisi jenis, IP, merek, ping, pemakaian dan status, data demo" width="74%">
+<img src="docs/img/phone-id.png" alt="Dashboard di HP, mode gelap, data demo" width="22%">
+</p>
+
+Semua screenshot pakai data demo bawaan (`--demo`), yang ditandai "Data demo" oleh dashboard di setiap tampilan.
 
 ## Instal
 
@@ -142,6 +149,37 @@ Yang nggak bisa dilihat, biar kamu tahu di mana bisa salah:
 - **Jaringan lain:** cuma jaringan tempat komputer ini nyambung yang kelihatan. Perangkat di jaringan tamu atau VLAN lain nggak kelihatan.
 - **Jaringan yang cuma IPv6:** komputer ini butuh alamat IPv4. Di jaringan yang cuma IPv6, ditulis jaringannya nggak kedeteksi.
 - **Fingerprint DHCP:** yang dibaca cuma vendor class (option 60), dari lease MikroTik. iPhone, Mac dan kebanyakan perangkat smart home nggak ngirim itu. Daftar option 55 nggak tersedia lewat API router, jadi nggak dipakai.
+
+## Untuk kantor dan perusahaan: apa yang ada, dan apa yang belum
+
+Alat yang sama bisa dipakai dari satu rumah sampai beberapa kantor. Semua di bawah ini gratis dan open source,
+jalan di komputer kamu sendiri dan nggak mengirim apa pun ke kami. Sudah di-build dan dites di CI, tapi belum
+pernah dijalankan di perusahaan besar, jadi coba dulu di satu lokasi.
+
+<img src="docs/img/sites-id.png" alt="Tampilan Lokasi: status tiap kantor, perangkat di scan terakhir, router bisa dijangkau, ping dan perangkat baru, data demo" width="100%">
+
+| Kebutuhan | Yang kamu dapat | Bagian |
+| --- | --- | --- |
+| Pantau tiap lokasi 24/7 | Scan terjadwal, riwayat, notifikasi (Telegram, email, webhook) | [Pemantauan nonstop](#pemantauan-nonstop-kantor-ke-atas) |
+| Siapa yang boleh lihat dashboard | Akun lokal, peran admin dan viewer, audit log, HTTPS di LAN | [Mode bisnis](#mode-bisnis-login-dan-peran) |
+| Banyak kantor dalam satu tampilan | Agen lapor ke server pusat, satu token per lokasi | [Banyak lokasi](#banyak-lokasi-multi-site) |
+| Perangkat nyambung ke port switch mana | SNMP v2c dan LLDP, cuma baca | [Switch](#switch-perangkat-ada-di-port-mana-snmp-lldp) |
+| Log masuk ke SIEM | Syslog (RFC 5424, CEF, JSON) lewat udp, tcp atau TLS | [SIEM](#log-ke-siem-syslog-cef-json) |
+| Bukti untuk audit | Laporan PDF dan CSV dari riwayat | [Laporan audit](#laporan-audit-pdf-dan-csv) |
+| Jalan sebagai layanan | Image Docker tanpa root dan file Compose | [Docker Compose](#jalan-pakai-docker-compose) |
+
+<p align="center"><img src="docs/img/audit-id.png" alt="Bagian atas laporan audit jaringan PDF: periode, tanda data demo, angka utama dan awal tabel perangkat" width="600"></p>
+
+**Yang belum ada**, supaya bisa kamu rencanakan:
+
+- Belum ada single sign-on (SAML, OIDC, LDAP) dan login dua langkah; akun cuma lokal di tiap dashboard.
+- SNMP baru v2c (belum v3), dan belum ada yang dites ke switch asli, SIEM asli atau modem ISP dari sini.
+- Satu scan maksimal 1.024 alamat (range yang lebih besar dipotong ke /24 di sekitar komputer). Untuk jaringan
+  yang lebih besar, jalankan satu agen per segmen dan pakai server pusat.
+- Server pusat belum punya high availability, allow-list IP per agen, atau mutual TLS.
+- Nggak ada sertifikasi (SOC 2, ISO 27001) dan nggak ada dukungan berbayar. Laporan keamanan lewat
+  [SECURITY.md](SECURITY.md).
+- Alat ini melihat perangkat dan, dengan MikroTik, pemakaiannya. Ini bukan firewall, IDS, atau pengganti NAC kamu.
 
 ## Pemantauan nonstop (kantor ke atas)
 
