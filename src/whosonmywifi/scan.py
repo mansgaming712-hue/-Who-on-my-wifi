@@ -9,7 +9,7 @@ from dataclasses import dataclass, field
 
 from . import discover, mdns, netbios, netinfo, ssdp
 from .classify import guess
-from .models import Device, ScanResult
+from .models import Device, ScanResult, safe_text
 from .oui import is_randomized, lookup_vendor
 from .routers.base import RouterData
 from .store import Store
@@ -41,7 +41,7 @@ class ScanOptions:
 def _enrich_one(dev: Device, opts: ScanOptions, upnp: dict[str, ssdp.UpnpInfo] | None = None) -> Device:
     info = (upnp or {}).get(dev.ip)
     if info is not None and not dev.model:
-        dev.model = info.model_text
+        dev.model = safe_text(info.model_text)
         if dev.model:
             dev.add_evidence("model", dev.model, "upnp", info.location)
     if opts.names and not dev.hostname:
@@ -53,7 +53,7 @@ def _enrich_one(dev: Device, opts: ScanOptions, upnp: dict[str, ssdp.UpnpInfo] |
             ("dns", lambda: discover.reverse_dns(dev.ip)),
         ]
         for source, fn in lookups:
-            name = fn()
+            name = safe_text(fn() or "", 80)
             if name:
                 dev.hostname, dev.name_source = name, source
                 dev.add_evidence("name", name, source)
@@ -86,7 +86,7 @@ def merge_router(devices: dict[str, Device], rd: RouterData, network: ipaddress.
         if info.hostname:
             dev.add_evidence("name", info.hostname, "router", "DHCP")
         if info.hostname and not dev.hostname:
-            dev.hostname, dev.name_source = info.hostname, "router"
+            dev.hostname, dev.name_source = safe_text(info.hostname, 80), "router"
         for attr in ("rx_bps", "tx_bps", "rx_bytes", "tx_bytes"):
             val = getattr(info, attr)
             if val is not None:
@@ -192,9 +192,9 @@ def run_scan(opts: ScanOptions, store: Store | None = None, local: netinfo.Local
             rd = opts.router.collect(sample_seconds=opts.router_sample)  # type: ignore[attr-defined]
             merge_router(devices, rd, local.network)
             bw_source, bw_secs = rd.bandwidth_source, rd.bandwidth_seconds
-            result_notes.extend(rd.notes)
+            result_notes.extend(safe_text(n, 200) for n in rd.notes)
         except Exception as exc:
-            result_notes.append(f"router: {exc}")
+            result_notes.append(safe_text(f"router: {exc}", 200))
 
     with ThreadPoolExecutor(max_workers=32) as pool:
         list(pool.map(lambda d: _enrich_one(d, opts, upnp), devices.values()))

@@ -6,6 +6,7 @@ Lihat semua perangkat di WiFi kamu sendiri: kira-kira itu apa, buatan siapa, dan
 Jalan di komputer kamu. Tanpa akun, tanpa cloud, tanpa root, tanpa dependency.
 
 [![CI](https://github.com/mansgaming712-hue/-Who-on-my-wifi/actions/workflows/ci.yml/badge.svg)](https://github.com/mansgaming712-hue/-Who-on-my-wifi/actions/workflows/ci.yml)
+[![CodeQL](https://github.com/mansgaming712-hue/-Who-on-my-wifi/actions/workflows/codeql.yml/badge.svg)](https://github.com/mansgaming712-hue/-Who-on-my-wifi/actions/workflows/codeql.yml)
 ![Python 3.9+](https://img.shields.io/badge/python-3.9%2B-3b4a43)
 ![Tanpa dependency](https://img.shields.io/badge/dependencies-0-3b4a43)
 ![MIT](https://img.shields.io/badge/license-MIT-3b4a43)
@@ -101,7 +102,7 @@ Semua yang ditampilkan ada sumbernya, dan bisa kamu cek sendiri.
 - **Jenis:** poin dari [aturan fingerprint](src/whosonmywifi/data/fingerprints.json) untuk nama, port terbuka dan merek. Beberapa petunjuk yang cocok jadi *yakin*, satu petunjuk nama atau port *kemungkinan*, cuma merek atau skornya mepet *tebakan*. Selain itu "Nggak dikenal".
 - **Pemakaian:** dari router MikroTik kamu, diukur beberapa detik. Tanpa itu ditulis "Nggak tersedia" dan nggak pernah dikira-kira.
 
-**Cek sendiri.** `wifiwho scan --evidence` nampilin, untuk tiap perangkat, tiap data (IP, MAC, merek, nama, jenis, port, pemakaian), sumbernya dari mana, dan kapan. `wifiwho scan --json` isinya sama di bagian `evidence`, dan di dashboard ada di "Bukti" waktu kamu klik perangkatnya. Cocokkan IP dan MAC-nya dengan daftar DHCP di router atau dengan `arp -a`.
+**Cek sendiri.** `wifiwho scan --evidence` nampilin, untuk tiap perangkat, tiap data (IP, MAC, merek, nama, jenis, port, pemakaian), sumbernya dari mana, dan kapan. `wifiwho scan --json` isinya sama di bagian `evidence`, dan di dashboard ada di "Bukti" waktu kamu klik perangkatnya. Cocokkan IP dan MAC-nya dengan daftar DHCP di router atau dengan `arp -a`. Daftar cek lengkap untuk jaringan kamu ada di [docs/TESTING.md](docs/TESTING.md#bahasa-indonesia).
 
 Yang nggak bisa dilihat, biar kamu tahu di mana bisa salah:
 
@@ -190,12 +191,27 @@ Set sekali pakai `WHOSONMYWIFI_AI=ollama`. Pilih model pakai `--ai-model` atau `
   atau hukum di daerah kamu. Kalau ragu, izin dulu ke pengelolanya.
 - Nemu orang asing di WiFi kamu? Ganti password WiFi di pengaturan router.
 
-## Privasi
+## Keamanan dan privasi
 
-- Semua tetap di komputer kamu. Nama perangkat dan waktu "pertama kelihatan" disimpan di file JSON kecil di
-  folder config (`~/.config/whos-on-my-wifi` di Linux; bisa diganti pakai `WHOSONMYWIFI_HOME`).
-- Dashboard cuma dengerin di `127.0.0.1`, ngecek header `Host` dan butuh token per sesi buat perubahan.
-- Koneksi keluar cuma tes kecepatan dan tebakan AI opsional, itu pun cuma kalau kamu minta.
+- **Data kamu tetap di komputer kamu.** Label, riwayat dan pengaturan disimpan di file lokal di folder config
+  (`~/.config/whos-on-my-wifi` di Linux; bisa diganti pakai `WHOSONMYWIFI_HOME`).
+- **Cuma jaringan sendiri.** Yang di-scan cuma jaringan tempat komputer ini nyambung, rentang privat aja. Monitor
+  nonstop juga butuh catatan izin tertulis di config-nya.
+- **Nggak menyadap.** Nggak ada ARP spoofing, nggak merekam trafik, nggak ada yang memutus atau memperlambat
+  perangkat. Router cuma dibaca.
+- **Rahasia nggak masuk file.** Rahasia router, email, Telegram dan webhook diambil dari environment variable,
+  nggak pernah dari file config atau log.
+- **Dashboard dikunci.** Cuma dengar di `127.0.0.1`, ngecek header `Host`, butuh token per sesi untuk perubahan,
+  dan mengirim header keamanan yang ketat.
+- **Koneksi keluar cuma kalau kamu minta:** tes kecepatan, `update-oui`, alert yang kamu atur, dan tebakan AI
+  opsional (yang nggak pernah dapat MAC atau IP lengkap).
+- **Dicek di tiap push:** tes di Ubuntu, macOS dan Windows, scan kode CodeQL, audit dependensi (`pip-audit`,
+  `npm audit`), scan rahasia dan lint keamanan.
+- Login mode bisnis sedang direncanakan (lihat [roadmap](docs/ROADMAP.md#bahasa-indonesia)); password-nya nanti
+  di-hash dan cuma disimpan di komputer kamu.
+
+Apa saja yang dicek, hasilnya, dan cara melapor masalah secara privat: [SECURITY.md](SECURITY.md#bahasa-indonesia).
+Ini bukan janji bebas bug; kalau kamu nemu, tolong laporkan.
 
 ## Cara kerjanya
 

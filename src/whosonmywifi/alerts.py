@@ -38,7 +38,9 @@ class Channel:
 
 
 def _post(url: str, body: bytes, headers: dict[str, str]) -> int:
-    req = urllib.request.Request(
+    if not url.startswith(("https://", "http://")):
+        raise AlertError("only http(s) URLs are allowed")
+    req = urllib.request.Request(  # noqa: S310 - scheme checked above
         url, data=body, method="POST", headers={"User-Agent": f"whos-on-my-wifi/{__version__}", **headers}
     )
     try:

@@ -194,7 +194,7 @@ def update_oui(url: str = IEEE_OUI_CSV_URL, timeout: float = 60.0) -> int:
     import io
     import urllib.request
 
-    req = urllib.request.Request(url, headers={"User-Agent": "whos-on-my-wifi"})
+    req = urllib.request.Request(url, headers={"User-Agent": "whos-on-my-wifi"})  # noqa: S310 (fixed https URL)
     with urllib.request.urlopen(req, timeout=timeout) as resp:  # noqa: S310 (fixed https URL)
         text = resp.read().decode("utf-8", errors="replace")
     rows: dict[str, str] = {}

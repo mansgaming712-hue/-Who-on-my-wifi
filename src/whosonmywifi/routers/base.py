@@ -55,7 +55,10 @@ def available() -> dict[str, Callable[..., RouterSource]]:
         from importlib.metadata import entry_points
 
         eps = entry_points()
-        group = eps.select(group="whosonmywifi.routers") if hasattr(eps, "select") else eps.get("whosonmywifi.routers", [])
+        if hasattr(eps, "select"):
+            group = eps.select(group="whosonmywifi.routers")
+        else:  # Python 3.9: a dict of lists
+            group = eps.get("whosonmywifi.routers", [])  # type: ignore[attr-defined,arg-type,unused-ignore]
         for ep in group:
             try:
                 plugins.setdefault(ep.name, ep.load())

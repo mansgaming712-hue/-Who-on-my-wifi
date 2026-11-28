@@ -6,6 +6,7 @@ See every device on your own WiFi: what it probably is, who made it, and whether
 It runs on your computer. No account, no cloud, no root, no dependencies.
 
 [![CI](https://github.com/mansgaming712-hue/-Who-on-my-wifi/actions/workflows/ci.yml/badge.svg)](https://github.com/mansgaming712-hue/-Who-on-my-wifi/actions/workflows/ci.yml)
+[![CodeQL](https://github.com/mansgaming712-hue/-Who-on-my-wifi/actions/workflows/codeql.yml/badge.svg)](https://github.com/mansgaming712-hue/-Who-on-my-wifi/actions/workflows/codeql.yml)
 ![Python 3.9+](https://img.shields.io/badge/python-3.9%2B-3b4a43)
 ![Zero dependencies](https://img.shields.io/badge/dependencies-0-3b4a43)
 ![MIT](https://img.shields.io/badge/license-MIT-3b4a43)
@@ -101,7 +102,7 @@ Everything it shows comes from a source you can check yourself.
 - **Type:** points from the [fingerprint rules](src/whosonmywifi/data/fingerprints.json) for the name, open ports and vendor. Several hints that agree make it *sure*, one name or port hint *likely*, vendor only or a close call *a guess*. Otherwise "Unknown".
 - **Traffic:** your MikroTik router, measured over a few seconds. Without one it says "Unavailable" and never estimates.
 
-**Check it yourself.** `wifiwho scan --evidence` lists, for every device, each fact (IP, MAC, maker, name, type, ports, traffic), the source it came from and when. `wifiwho scan --json` has the same under `evidence`, and the dashboard shows it under "Evidence" when you tap a device. Compare the IPs and MACs with your router's DHCP list or with `arp -a`.
+**Check it yourself.** `wifiwho scan --evidence` lists, for every device, each fact (IP, MAC, maker, name, type, ports, traffic), the source it came from and when. `wifiwho scan --json` has the same under `evidence`, and the dashboard shows it under "Evidence" when you tap a device. Compare the IPs and MACs with your router's DHCP list or with `arp -a`. A full checklist for your own network is in [docs/TESTING.md](docs/TESTING.md).
 
 What it can't see, so you know where it may be wrong:
 
@@ -190,12 +191,27 @@ Set it once with `WHOSONMYWIFI_AI=ollama`. Pick a model with `--ai-model` or `WH
   its rules or the law where you live. If you're not sure, ask whoever runs it.
 - Found someone on your WiFi who shouldn't be there? Change the WiFi password in your router's settings.
 
-## Privacy
+## Security and privacy
 
-- Everything stays on your computer. Labels and "first seen" times live in a small JSON file in your
-  config folder (`~/.config/whos-on-my-wifi` on Linux; override with `WHOSONMYWIFI_HOME`).
-- The dashboard listens on `127.0.0.1` only, checks the `Host` header and needs a per-run token for changes.
-- The only outside connections are the speed test and the optional AI guess, and only when you ask for them.
+- **Your data stays on your computer.** Labels, history and settings live in local files in your config folder
+  (`~/.config/whos-on-my-wifi` on Linux; override with `WHOSONMYWIFI_HOME`).
+- **Only your own network.** It scans the network this computer is on, private ranges only. The always-on monitor
+  also needs a written authorisation record in its config.
+- **No interception.** No ARP spoofing, no traffic capture, nothing that disconnects or slows a device. Routers are
+  read-only.
+- **Secrets stay out of files.** Router, email, Telegram and webhook secrets come from environment variables, never
+  from the config file or logs.
+- **Locked-down dashboard.** It listens on `127.0.0.1` only, checks the `Host` header, needs a per-run token for
+  changes and sends strict security headers.
+- **Outside connections only when you ask:** the speed test, `update-oui`, alerts you set up, and the optional AI
+  guess (which never gets MACs or full IPs).
+- **Checked on every push:** tests on Ubuntu, macOS and Windows, CodeQL code scanning, dependency audits
+  (`pip-audit`, `npm audit`), a secret scan and security lint.
+- Business-mode login is planned (see the [roadmap](docs/ROADMAP.md)); its passwords will be hashed and kept only
+  on your machine.
+
+What was checked, the results, and how to report a problem privately: [SECURITY.md](SECURITY.md).
+None of this is a promise of zero bugs; if you find one, please report it.
 
 ## How it works
 

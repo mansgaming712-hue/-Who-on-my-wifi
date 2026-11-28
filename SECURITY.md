@@ -1,20 +1,223 @@
-# Security Policy
+# Security
 
-## Reporting a vulnerability
+[English](#english) · [Bahasa Indonesia](#bahasa-indonesia)
 
-Please **don't** open a public issue for security problems. Use GitHub's private reporting instead:
-[Report a vulnerability](https://github.com/mansgaming712-hue/-Who-on-my-wifi/security/advisories/new).
+## English
 
-> 🇮🇩 Nemu celah keamanan? Jangan bikin issue publik, laporkan lewat link di atas ya.
+### Reporting a vulnerability
+
+Please don't open a public issue for security problems. Report them privately through GitHub:
+[Report a vulnerability](https://github.com/mansgaming712-hue/-Who-on-my-wifi/security/advisories/new)
+(the repository's **Security** tab, then **Report a vulnerability**). You'll get a reply there.
 
 Things we especially care about:
 
-- The web dashboard being reachable from another machine, or accepting changes without its token
+- The dashboard being reachable from another machine, or accepting changes without its token
 - Anything that makes the tool scan outside the network the computer is on
 - Anything that changes a router's configuration
 - MAC addresses, full IPs or other private data leaking into the AI prompt or the Report Card
-- Credentials (router password, API keys) being written to disk or logs
+- Credentials (router password, API keys, bot tokens) being written to disk or logs
+- Text sent by a device on the network (its name, UPnP fields) that can run code or change what the terminal or
+  dashboard shows
 
-## Supported versions
+Only the latest version on `main` gets fixes.
 
-Only the latest release on the `main` branch gets fixes.
+### Security checklist
+
+This is what was checked, how, and the result. It describes the code as it is; it isn't a guarantee that there are
+no bugs. Last full review: 2026-11-28.
+
+**Scope and behaviour**
+
+- **Only your own network:** the scan target always comes from the computer's own address and subnet, only private
+  ranges (10.x, 172.16-31.x, 192.168.x, 100.64.x), shrunk to a /24 when bigger. There is no option to scan another
+  range or a public address. The always-on monitor also needs `authorized = yes` and the exact network in its
+  config. *Tests:* `test_netinfo.py`, `test_robustness.py`, `test_monitor.py`.
+- **Look, don't touch:** no ARP spoofing, deauth, blocking, password guessing, traffic capture or interception.
+  What it sends: ping, one empty UDP packet per address, mDNS/NetBIOS name queries, one UPnP search, a TCP connect
+  to a few common ports. *Checked by code review.*
+- **Routers are read-only:** the MikroTik plugin only sends `print` commands, a short `/tool/torch` traffic sample
+  and the login. *Test:* `test_mikrotik_plugin_only_reads`.
+- **No made-up numbers:** traffic is shown only when a router measured it, otherwise "unavailable".
+  *Tests:* `test_accuracy.py`, `test_monitor.py`.
+
+**Dashboard**
+
+- Listens on `127.0.0.1` only, never on the network. There is no flag to change that.
+- Checks the `Host` header (blocks DNS-rebinding attacks from websites you visit).
+- Every change (POST) needs a random token made at start-up, compared in constant time.
+- Headers: a strict Content-Security-Policy, `frame-ancestors 'none'` and `X-Frame-Options: DENY` (no clickjacking),
+  `nosniff`, `no-referrer`, no CORS.
+- Request bodies are limited to 10 kB, must be a JSON object, and MAC addresses and names are validated.
+- All device text is HTML-escaped before it's shown.
+- *Tests:* `test_security.py` (headers, bad tokens, bad Host, negative or huge lengths, wrong JSON types, label
+  cleaning).
+
+**Untrusted input from the network**
+
+- Device names, UPnP fields, router lease names and error messages have control characters, terminal escape codes
+  and bidi overrides removed, and are length-limited, before they're stored or printed.
+- The Report Card SVG escapes all text.
+- UPnP descriptions are only fetched over `http` from the same IP that answered, and size-limited.
+- *Tests:* `test_security.py`, `test_accuracy.py`.
+
+**Commands and injection**
+
+- Every subprocess call uses a fixed argument list, never `shell=True`, and has a timeout. *Test:*
+  `test_no_shell_true_anywhere`.
+- Desktop notifications pass device names as data, never inside a script. *Found and fixed in this review:* on
+  Windows a device name containing `$(...)` could have run a PowerShell command when `--notify` was on. On macOS a
+  name with special characters could break the AppleScript. *Test:* `test_notification_never_puts_device_text_into_a_script`.
+- All outgoing HTTP requests only allow `http`/`https` URLs.
+
+**Secrets and privacy**
+
+- Router, SMTP, Telegram and webhook secrets come only from environment variables. The config file refuses any key
+  named like a password, token or secret. Secrets aren't written to disk or logs, and the Telegram token never
+  appears in error messages. *Tests:* `test_monitor.py`.
+- The AI helper (off by default) only sends vendor, hostname, open ports and the last part of the IP. Never MACs or
+  full IPs. *Test:* `test_ai_prompt_never_contains_macs_or_full_ips`.
+- The Report Card has no IPs, MACs, names or labels. *Test:* `test_report_svg_has_no_private_data`.
+- Everything else (labels, history, settings) stays in local files on your computer.
+
+**Files**
+
+- The state file is written atomically. A damaged state file is kept as a copy instead of being overwritten.
+  The sample config is never overwritten. *Tests:* `test_robustness.py`.
+
+**Automated checks on every push (GitHub Actions)**
+
+- Tests on Ubuntu, macOS and Windows with Python 3.9 to 3.13, and a test coverage report.
+- Lint including the bandit security rules (`ruff`, rule set `S`), and type checking (`mypy`).
+- CodeQL code scanning for Python, JavaScript and the workflows themselves (also weekly).
+- Dependency audit: `pip-audit` for the optional AI extras and dev tools, `npm audit` for the promo video.
+  The tool itself has no runtime dependencies.
+- Secret scan of the full git history (`gitleaks`). Dependabot keeps actions and packages up to date.
+
+**Results of the 2026-11-28 review**
+
+- Fixed: the Windows/macOS notification injection above; terminal escape codes in device names; the dashboard
+  accepting a negative or non-number length or a non-object JSON body (crash, no data exposure); token compared
+  with `!=` instead of in constant time; missing clickjacking headers; a damaged state file being overwritten;
+  tracebacks on unwritable folders and on consoles that can't show some characters; out-of-range command-line
+  values; non-http URLs from environment variables.
+- `npm audit` for `promo/`: 0 known vulnerabilities. Manual search of the whole git history for keys, tokens and
+  personal email addresses: none found (only placeholder passwords in the MikroTik guide).
+
+**Known limits and open items**
+
+- Login for business mode isn't built yet. When it is: passwords hashed with scrypt (standard library) or argon2id
+  when installed, stored only on your machine, with sessions and CSRF protection.
+- The router API on port 8728 sends the login without encryption. Use `--router-ssl` (port 8729) where you can.
+- The Docker image runs as root inside the container so `ping` works without extra setup.
+- Anyone who can log in to the same computer can open the dashboard on `127.0.0.1` while it runs.
+- Tested on CI runners and with recorded sample data. Real routers, ONTs and home networks are tested by hand; see
+  [docs/TESTING.md](docs/TESTING.md).
+
+## Bahasa Indonesia
+
+### Melaporkan celah keamanan
+
+Jangan bikin issue publik untuk masalah keamanan. Laporkan secara privat lewat GitHub:
+[Laporkan celah](https://github.com/mansgaming712-hue/-Who-on-my-wifi/security/advisories/new)
+(tab **Security** di repo, lalu **Report a vulnerability**). Balasannya ada di sana.
+
+Yang paling penting buat kami:
+
+- Dashboard bisa dibuka dari komputer lain, atau menerima perubahan tanpa token
+- Apa pun yang bikin alat ini scan di luar jaringan tempat komputernya nyambung
+- Apa pun yang mengubah pengaturan router
+- MAC, IP lengkap atau data pribadi lain bocor ke prompt AI atau Rapor WiFi
+- Kredensial (password router, API key, token bot) tersimpan di disk atau log
+- Teks dari perangkat di jaringan (namanya, data UPnP) yang bisa menjalankan kode atau mengubah tampilan terminal
+  atau dashboard
+
+Cuma versi terbaru di `main` yang dapat perbaikan.
+
+### Daftar cek keamanan
+
+Ini yang dicek, caranya, dan hasilnya. Ini menggambarkan kodenya apa adanya, bukan jaminan bebas bug.
+Review lengkap terakhir: 2026-11-28.
+
+**Cakupan dan perilaku**
+
+- **Cuma jaringan sendiri:** target scan selalu dari alamat dan subnet komputer itu sendiri, cuma rentang privat
+  (10.x, 172.16-31.x, 192.168.x, 100.64.x), dikecilkan ke /24 kalau lebih besar. Nggak ada opsi untuk scan rentang
+  lain atau IP publik. Monitor nonstop juga butuh `authorized = yes` dan jaringan yang persis sama di config-nya.
+  *Tes:* `test_netinfo.py`, `test_robustness.py`, `test_monitor.py`.
+- **Cuma lihat, nggak sentuh:** nggak ada ARP spoofing, deauth, blokir, tebak password, rekam atau sadap trafik.
+  Yang dikirim: ping, satu paket UDP kosong per alamat, query nama mDNS/NetBIOS, satu pencarian UPnP, koneksi TCP ke
+  beberapa port umum. *Dicek lewat review kode.*
+- **Router cuma dibaca:** plugin MikroTik cuma kirim perintah `print`, sampel trafik singkat `/tool/torch`, dan
+  login. *Tes:* `test_mikrotik_plugin_only_reads`.
+- **Nggak ada angka karangan:** pemakaian cuma ditampilkan kalau router yang mengukur, selain itu "nggak tersedia".
+
+**Dashboard**
+
+- Cuma dengar di `127.0.0.1`, nggak pernah di jaringan. Nggak ada opsi untuk mengubahnya.
+- Header `Host` dicek (mencegah serangan DNS rebinding dari website yang kamu buka).
+- Tiap perubahan (POST) butuh token acak yang dibuat waktu start, dibandingkan dengan waktu konstan.
+- Header: Content-Security-Policy ketat, `frame-ancestors 'none'` dan `X-Frame-Options: DENY` (anti clickjacking),
+  `nosniff`, `no-referrer`, tanpa CORS.
+- Body request maksimal 10 kB, harus objek JSON, MAC dan nama divalidasi.
+- Semua teks dari perangkat di-escape sebelum ditampilkan.
+- *Tes:* `test_security.py`.
+
+**Input yang nggak dipercaya dari jaringan**
+
+- Nama perangkat, data UPnP, nama dari lease router dan pesan error dibersihkan dari karakter kontrol, kode escape
+  terminal dan bidi override, dan dibatasi panjangnya, sebelum disimpan atau ditampilkan.
+- SVG Rapor WiFi meng-escape semua teks.
+- Deskripsi UPnP cuma diambil lewat `http` dari IP yang sama yang menjawab, dan ukurannya dibatasi.
+
+**Perintah dan injeksi**
+
+- Semua pemanggilan subprocess pakai daftar argumen tetap, nggak pernah `shell=True`, dan ada batas waktunya.
+- Notifikasi desktop mengirim nama perangkat sebagai data, nggak pernah di dalam script. *Ditemukan dan diperbaiki
+  di review ini:* di Windows, nama perangkat yang berisi `$(...)` bisa menjalankan perintah PowerShell waktu
+  `--notify` nyala. Di macOS, nama dengan karakter khusus bisa merusak AppleScript-nya.
+- Semua request HTTP keluar cuma boleh ke URL `http`/`https`.
+
+**Rahasia dan privasi**
+
+- Rahasia router, SMTP, Telegram dan webhook cuma dari environment variable. File config menolak key yang namanya
+  mirip password, token atau secret. Rahasia nggak ditulis ke disk atau log, dan token Telegram nggak pernah muncul
+  di pesan error.
+- Fitur AI (mati secara default) cuma mengirim merek, hostname, port terbuka dan bagian akhir IP. Nggak pernah MAC
+  atau IP lengkap.
+- Rapor WiFi nggak berisi IP, MAC, nama atau label.
+- Semua yang lain (label, riwayat, pengaturan) tersimpan di file lokal di komputer kamu.
+
+**File**
+
+- File state ditulis secara atomik. File state yang rusak disimpan salinannya, bukan ditimpa. Contoh config nggak
+  pernah ditimpa.
+
+**Pengecekan otomatis di tiap push (GitHub Actions)**
+
+- Tes di Ubuntu, macOS dan Windows dengan Python 3.9 sampai 3.13, plus laporan coverage tes.
+- Lint termasuk aturan keamanan bandit (`ruff`, set aturan `S`), dan type check (`mypy`).
+- CodeQL untuk Python, JavaScript dan workflow-nya sendiri (juga mingguan).
+- Audit dependensi: `pip-audit` untuk extra AI opsional dan alat dev, `npm audit` untuk video promo. Alatnya sendiri
+  nggak punya dependensi runtime.
+- Scan rahasia di seluruh riwayat git (`gitleaks`). Dependabot menjaga action dan paket tetap terbaru.
+
+**Hasil review 2026-11-28**
+
+- Diperbaiki: celah injeksi notifikasi Windows/macOS di atas; kode escape terminal di nama perangkat; dashboard
+  yang menerima panjang negatif atau bukan angka atau body JSON yang bukan objek (crash, tanpa kebocoran data);
+  token dibandingkan pakai `!=` bukan waktu konstan; header anti clickjacking belum ada; file state rusak yang
+  tertimpa; traceback di folder yang nggak bisa ditulis dan di konsol yang nggak bisa menampilkan karakter tertentu;
+  nilai opsi di luar batas; URL non-http dari environment variable.
+- `npm audit` untuk `promo/`: 0 celah yang diketahui. Pencarian manual di seluruh riwayat git untuk key, token dan
+  email pribadi: nggak ada (cuma contoh password di panduan MikroTik).
+
+**Batasan dan yang belum**
+
+- Login untuk mode bisnis belum dibuat. Nanti: password di-hash pakai scrypt (standard library) atau argon2id
+  kalau terpasang, cuma disimpan di komputer kamu, dengan session dan proteksi CSRF.
+- API router di port 8728 mengirim login tanpa enkripsi. Pakai `--router-ssl` (port 8729) kalau bisa.
+- Image Docker jalan sebagai root di dalam container supaya `ping` jalan tanpa pengaturan tambahan.
+- Siapa pun yang bisa login ke komputer yang sama bisa membuka dashboard di `127.0.0.1` selama dashboard-nya jalan.
+- Dites di runner CI dan dengan contoh data rekaman. Router, ONT dan jaringan rumah asli dites manual; lihat
+  [docs/TESTING.md](docs/TESTING.md).

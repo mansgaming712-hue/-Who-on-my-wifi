@@ -59,7 +59,7 @@ src/whosonmywifi/
   static/index.html   single-file dashboard (canvas radar map, no build step, no CDN)
   data/           oui.tsv.gz (IEEE vendors), fingerprints.json (community rules)
 tests/            pytest, no network needed (conftest isolates WHOSONMYWIFI_HOME)
-docs/             MIKROTIK.md, ROUTER_PLUGINS.md, GOOD_FIRST_ISSUES.md, img/
+docs/             MIKROTIK.md, ROUTER_PLUGINS.md, GOOD_FIRST_ISSUES.md, ROADMAP.md, TESTING.md, img/
 promo/            Remotion promo video source (Node; not part of the Python package)
 ```
 
@@ -92,4 +92,7 @@ CI runs ruff + pytest on Ubuntu, macOS and Windows for Python 3.9 to 3.13.
 ## Before you finish
 
 - `pytest` and `ruff check .` pass, `ruff format --check .` is clean.
+- `mypy src/whosonmywifi --ignore-missing-imports --check-untyped-defs` is clean.
+- Text from the network (names, UPnP fields, router data) goes through `models.safe_text` before it's stored or shown.
+- Security-relevant change? Update the checklist in SECURITY.md.
 - Re-read the hard rules above against your diff.

@@ -77,7 +77,7 @@ class _Reader:
         return int.from_bytes(self._exact(4), "big")
 
     def read_sentence(self) -> list[str]:
-        words = []
+        words: list[str] = []
         while True:
             n = self.read_length()
             if n == 0:

@@ -25,7 +25,7 @@ import subprocess
 import urllib.request
 
 from .classify import DEVICE_TYPES
-from .models import Device
+from .models import Device, safe_text
 
 PROVIDERS = ("anthropic", "openai", "gemini", "ollama", "command")
 
@@ -122,10 +122,12 @@ def _ask_gemini(prompt: str, model: str) -> str:
 
 def _ask_ollama(prompt: str, model: str) -> str:
     host = os.environ.get("OLLAMA_HOST", "http://localhost:11434").rstrip("/")
-    if not host.startswith("http"):
+    if not host.startswith(("http://", "https://")):
+        if "://" in host:
+            raise RuntimeError("OLLAMA_HOST must be an http(s) address")
         host = "http://" + host
     body = json.dumps({"model": model, "prompt": prompt, "stream": False, "format": "json"}).encode()
-    req = urllib.request.Request(f"{host}/api/generate", data=body, headers={"Content-Type": "application/json"})
+    req = urllib.request.Request(f"{host}/api/generate", data=body, headers={"Content-Type": "application/json"})  # noqa: S310
     with urllib.request.urlopen(req, timeout=120) as resp:  # noqa: S310 (user-configured local endpoint)
         return json.loads(resp.read().decode()).get("response", "")
 
@@ -178,7 +180,7 @@ def enrich(devices: list[Device], provider: str, model: str | None = None) -> in
     for idx, (dtype, guess) in parse_answer(answer, len(devices)).items():
         d = devices[idx]
         if guess:
-            d.ai_guess = guess
+            d.ai_guess = safe_text(guess, 80)
             d.add_evidence("name", guess, "ai", provider)
             updated += 1
         if dtype and d.device_type == "unknown":

@@ -1,0 +1,103 @@
+# Testing on a real network
+
+[English](#english) · [Bahasa Indonesia](#bahasa-indonesia)
+
+## English
+
+The automated tests run on GitHub's Ubuntu, macOS and Windows machines with recorded sample data (ARP tables, mDNS
+and NetBIOS replies, UPnP descriptions, a fake MikroTik router). They can't reach a real home network, router or
+ONT. This checklist covers what only a real network can show. Run it on a network you own.
+
+### One-line check
+
+```bash
+wifiwho scan --evidence
+```
+
+For every device it prints the IP, the MAC and where each fact came from. Then compare:
+
+- [ ] Every IP and MAC also appears in your router's DHCP or client list (or in `arp -a`).
+- [ ] Your phone, laptop and TV are listed. If one is missing, wake it up (screen on) and scan again.
+- [ ] Phones with "private Wi-Fi address" on show "Private (random) MAC" and no brand.
+- [ ] A device you just switched off disappears within a few minutes (Linux: on the next scan).
+- [ ] Brands match the real devices. A type marked with `?` is a guess.
+
+### Dashboard
+
+- [ ] `wifiwho web` opens `http://127.0.0.1:8787`. From another computer or phone, `http://<this computer's IP>:8787`
+      does **not** open.
+- [ ] Tapping a device shows its details and "Evidence". Naming a device keeps the name after a rescan.
+- [ ] It works on a phone-sized window and in both languages (`--lang id`).
+
+### Router (MikroTik, optional)
+
+- [ ] With the read-only user from [MIKROTIK.md](MIKROTIK.md): `wifiwho --mikrotik 192.168.88.1 --router-ssl` shows
+      DHCP names and traffic per device.
+- [ ] A wrong password gives one clear line and the scan still finishes.
+- [ ] The router's log shows only logins and reads from the `wifiwho` user, no changes.
+
+### Always-on monitor (optional)
+
+- [ ] `wifiwho monitor --init`, set `[site] network` and `authorized = yes`, then `wifiwho monitor --once` records a
+      scan; `wifiwho history` shows it.
+- [ ] `wifiwho monitor --test-alert` reaches your Telegram chat, inbox or webhook.
+- [ ] On a different network (e.g. a phone hotspot) the monitor refuses to scan.
+
+### Edge cases
+
+- [ ] No network (Wi-Fi off): one clear message, no traceback.
+- [ ] On a public network or a big office range, it refuses or shrinks the range to a /24 and says so.
+- [ ] Without admin/root rights everything above still works.
+
+If something doesn't match, please open an issue with the output of `wifiwho scan --evidence --json`, after
+removing anything you don't want to share.
+
+## Bahasa Indonesia
+
+Tes otomatis jalan di mesin Ubuntu, macOS dan Windows milik GitHub dengan contoh data rekaman (tabel ARP, balasan
+mDNS dan NetBIOS, deskripsi UPnP, router MikroTik palsu). Tes itu nggak bisa menjangkau jaringan rumah, router atau
+ONT asli. Daftar ini untuk hal yang cuma bisa dilihat di jaringan asli. Jalankan di jaringan milik kamu.
+
+### Cek satu baris
+
+```bash
+wifiwho scan --evidence
+```
+
+Untuk tiap perangkat ditampilkan IP, MAC dan asal tiap data. Lalu cocokkan:
+
+- [ ] Tiap IP dan MAC juga ada di daftar DHCP atau daftar klien di router (atau di `arp -a`).
+- [ ] HP, laptop dan TV kamu ada di daftar. Kalau ada yang hilang, nyalakan layarnya lalu scan lagi.
+- [ ] HP yang "alamat Wi-Fi privat"-nya nyala tampil sebagai "MAC acak (privat)" tanpa merek.
+- [ ] Perangkat yang baru dimatikan hilang dalam beberapa menit (Linux: di scan berikutnya).
+- [ ] Mereknya cocok dengan perangkat aslinya. Jenis yang ada tanda `?` artinya tebakan.
+
+### Dashboard
+
+- [ ] `wifiwho web` membuka `http://127.0.0.1:8787`. Dari komputer atau HP lain, `http://<IP komputer ini>:8787`
+      **nggak** bisa dibuka.
+- [ ] Klik perangkat menampilkan detail dan "Bukti". Nama yang kamu kasih tetap ada setelah scan ulang.
+- [ ] Jalan di jendela seukuran HP dan di dua bahasa (`--lang id`).
+
+### Router (MikroTik, opsional)
+
+- [ ] Dengan user baca-saja dari [MIKROTIK.md](MIKROTIK.md#bahasa-indonesia):
+      `wifiwho --mikrotik 192.168.88.1 --router-ssl` menampilkan nama DHCP dan pemakaian per perangkat.
+- [ ] Password salah menghasilkan satu baris pesan yang jelas dan scan tetap selesai.
+- [ ] Log router cuma menunjukkan login dan baca dari user `wifiwho`, tanpa perubahan.
+
+### Monitor nonstop (opsional)
+
+- [ ] `wifiwho monitor --init`, isi `[site] network` dan `authorized = yes`, lalu `wifiwho monitor --once` mencatat
+      satu scan; `wifiwho history` menampilkannya.
+- [ ] `wifiwho monitor --test-alert` sampai ke chat Telegram, inbox atau webhook kamu.
+- [ ] Di jaringan lain (misalnya hotspot HP) monitor menolak scan.
+
+### Kasus pinggir
+
+- [ ] Tanpa jaringan (Wi-Fi mati): satu pesan yang jelas, tanpa traceback.
+- [ ] Di jaringan publik atau rentang kantor yang besar: ditolak, atau dikecilkan ke /24 dan ada pesannya.
+- [ ] Tanpa hak admin/root semua di atas tetap jalan.
+
+Kalau ada yang nggak cocok, buka issue dengan output `wifiwho scan --evidence --json`, setelah menghapus apa pun
+yang nggak mau kamu bagikan.

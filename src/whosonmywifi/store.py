@@ -38,19 +38,38 @@ class Store:
 
     def _load(self) -> None:
         try:
-            raw = json.loads(self.path.read_text(encoding="utf-8"))
-            if isinstance(raw, dict):
-                self.data["known"] = dict(raw.get("known") or {})
-                self.data["seen"] = dict(raw.get("seen") or {})
-        except (OSError, ValueError):
-            pass
+            text = self.path.read_text(encoding="utf-8")
+        except OSError:
+            return  # first run, or not readable: start empty
+        try:
+            raw = json.loads(text)
+            known, seen = raw.get("known") or {}, raw.get("seen") or {}
+            if not isinstance(known, dict) or not isinstance(seen, dict):
+                raise ValueError("unexpected layout")
+            self.data["known"] = {str(k): str(v) for k, v in known.items()}
+            self.data["seen"] = dict(seen)
+        except (ValueError, AttributeError, TypeError):
+            # Keep a damaged file instead of overwriting it on the next save, so no labels are lost silently.
+            backup = self.path.with_name(f"{self.path.name}.damaged-{int(time.time())}")
+            try:
+                os.replace(self.path, backup)
+                print(f"[state file was damaged, kept a copy at {backup}]", file=sys.stderr)
+            except OSError:
+                pass
 
     def save(self) -> None:
         self.path.parent.mkdir(parents=True, exist_ok=True)
         fd, tmp = tempfile.mkstemp(dir=self.path.parent, prefix=".state.")
-        with os.fdopen(fd, "w", encoding="utf-8") as f:
-            json.dump(self.data, f, indent=2, sort_keys=True)
-        os.replace(tmp, self.path)
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as f:
+                json.dump(self.data, f, indent=2, sort_keys=True)
+            os.replace(tmp, self.path)
+        except BaseException:
+            try:
+                os.unlink(tmp)
+            except OSError:
+                pass
+            raise
 
     # Known devices -----------------------------------------------------
     @property

@@ -1,8 +1,19 @@
 from __future__ import annotations
 
 import time
+import unicodedata
 from dataclasses import asdict, dataclass, field
 from typing import Optional
+
+
+def safe_text(value: object, limit: int = 120) -> str:
+    """Text that came from the network (device names, UPnP fields, router leases), made safe to print.
+
+    Removes control and format characters, so a device can't send terminal escape codes or hide text with
+    bidi overrides, collapses whitespace and caps the length.
+    """
+    s = "".join(" " if c.isspace() else c for c in str(value) if c.isspace() or unicodedata.category(c)[0] != "C")
+    return " ".join(s.split())[:limit]
 
 
 @dataclass
@@ -37,7 +48,8 @@ class Device:
     evidence: list[dict] = field(default_factory=list)
 
     def add_evidence(self, fld: str, value, source: str, detail: str = "", at: float | None = None) -> None:
-        value = ", ".join(str(v) for v in value) if isinstance(value, (list, tuple)) else str(value)
+        value = safe_text(", ".join(str(v) for v in value) if isinstance(value, (list, tuple)) else value, 200)
+        detail = safe_text(detail, 200)
         for e in self.evidence:
             if e["field"] == fld and e["source"] == source and e["value"] == value:
                 return

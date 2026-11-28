@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hmac
 import json
 import secrets
 import threading
@@ -13,7 +14,7 @@ from typing import Callable
 from . import __version__
 from .classify import ICONS
 from .i18n import STRINGS, T
-from .models import ScanResult
+from .models import ScanResult, safe_text
 from .oui import normalize_mac
 from .report import report_svg
 from .store import Store
@@ -104,8 +105,11 @@ def make_handler(dash: Dashboard):
             self.send_header("X-Content-Type-Options", "nosniff")
             self.send_header(
                 "Content-Security-Policy",
-                "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; img-src 'self' data:",
+                "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; img-src 'self' data:;"
+                " frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
             )
+            self.send_header("X-Frame-Options", "DENY")
+            self.send_header("Referrer-Policy", "no-referrer")
             for k, v in (extra or {}).items():
                 self.send_header(k, v)
             self.end_headers()
@@ -134,12 +138,20 @@ def make_handler(dash: Dashboard):
             self._send(404, b"not found", "text/plain")
 
         def do_POST(self):
-            if not self._host_ok() or self.headers.get("X-Token") != dash.token:
+            token = self.headers.get("X-Token") or ""
+            if not self._host_ok() or not hmac.compare_digest(token.encode(), dash.token.encode()):
                 return self._send(403, b"forbidden", "text/plain")
-            length = min(int(self.headers.get("Content-Length") or 0), 10_000)
+            try:
+                length = int(self.headers.get("Content-Length") or 0)
+            except ValueError:
+                return self._json({"ok": False, "error": "bad length"}, 400)
+            if not 0 <= length <= 10_000:
+                return self._json({"ok": False, "error": "too large"}, 413)
             try:
                 body = json.loads(self.rfile.read(length) or b"{}")
             except ValueError:
+                return self._json({"ok": False, "error": "bad json"}, 400)
+            if not isinstance(body, dict):
                 return self._json({"ok": False, "error": "bad json"}, 400)
             path = self.path.split("?")[0]
             if path == "/api/scan":
@@ -152,7 +164,7 @@ def make_handler(dash: Dashboard):
                     mac = normalize_mac(str(body.get("mac", "")))
                 except ValueError:
                     return self._json({"ok": False, "error": "bad mac"}, 400)
-                name = str(body.get("name", "")).strip()[:60]
+                name = safe_text(body.get("name", ""), 60)
                 if name:
                     dash.store.add_known(mac, name)
                 else:

@@ -37,7 +37,9 @@ def server_name(base: str) -> str:
 
 
 def _request(url: str, data: bytes | None = None, timeout: float = 15.0):
-    req = urllib.request.Request(url, data=data, headers={"User-Agent": f"whos-on-my-wifi/{__version__}"})
+    if not url.startswith(("https://", "http://")):
+        raise ValueError("speed test server must be an http(s) address")
+    req = urllib.request.Request(url, data=data, headers={"User-Agent": f"whos-on-my-wifi/{__version__}"})  # noqa: S310
     if data is not None:
         req.add_header("Content-Type", "application/octet-stream")
     return urllib.request.urlopen(req, timeout=timeout)  # noqa: S310 - fixed http(s) server, user-chosen

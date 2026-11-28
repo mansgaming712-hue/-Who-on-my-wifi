@@ -16,7 +16,7 @@ from .render import status_of
 
 REPO_URL = "github.com/mansgaming712-hue/-Who-on-my-wifi"
 
-TEXT = {
+TEXT: dict[str, dict] = {
     "en": {
         "title": "WiFi Report Card",
         "devices": "devices",

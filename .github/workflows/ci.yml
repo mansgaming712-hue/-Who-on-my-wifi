@@ -17,8 +17,60 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install "ruff>=0.5"
-      - run: ruff check .
+      - run: ruff check .  # includes the bandit security rules (S)
       - run: ruff format --check .
+
+  typecheck:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install "mypy>=1.10"
+      - run: mypy src/whosonmywifi --ignore-missing-imports --check-untyped-defs
+
+  coverage:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -e ".[dev]" "pytest-cov>=5"
+      - run: pytest -q --cov=whosonmywifi --cov-report=term-missing:skip-covered
+
+  audit:
+    name: dependency audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Python packages (the tool itself has none; this checks the optional AI extras and dev tools)
+        run: |
+          python -m venv /tmp/audit
+          /tmp/audit/bin/pip install -q --upgrade pip
+          /tmp/audit/bin/pip install -q ".[dev,anthropic,openai,gemini]" pip-audit
+          /tmp/audit/bin/pip-audit --skip-editable
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Promo video packages (npm)
+        working-directory: promo
+        run: npm audit --audit-level=moderate
+
+  secrets:
+    name: secret scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
   test:
     strategy:

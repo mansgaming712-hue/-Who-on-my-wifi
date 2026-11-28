@@ -22,22 +22,42 @@ from .store import Store
 COMMANDS = ("scan", "web", "watch", "monitor", "history", "report", "known", "speedtest", "update-oui", "plugins")
 
 
+def _ranged(kind, lo, hi, zero_ok: bool = False):
+    """argparse type that refuses values outside [lo, hi] (optionally 0 too) with a clear message."""
+
+    def parse(text: str):
+        try:
+            val = kind(text)
+        except ValueError:
+            raise argparse.ArgumentTypeError(f"{text!r} is not a number") from None
+        if not (lo <= val <= hi or (zero_ok and val == 0)):
+            raise argparse.ArgumentTypeError(f"must be between {lo} and {hi}" + (" (or 0)" if zero_ok else ""))
+        return val
+
+    return parse
+
+
 def _add_scan_args(p: argparse.ArgumentParser) -> None:
     g = p.add_argument_group("scan")
     g.add_argument("--demo", action="store_true", help="show fake demo devices, no scan")
     g.add_argument("--no-ports", action="store_true", help="skip the quick check of common ports")
     g.add_argument("--no-names", action="store_true", help="skip hostname lookups (mDNS / reverse DNS)")
-    g.add_argument("--timeout", type=float, default=1.0, help="ping timeout per host in seconds (default 1)")
+    g.add_argument("--timeout", type=_ranged(float, 0.1, 10), default=1.0, help="ping timeout per host in seconds (default 1)")
     r = p.add_argument_group("router (optional, read-only)")
     r.add_argument("--mikrotik", metavar="HOST", help="read DHCP names and per-device traffic from a MikroTik router")
     r.add_argument("--router", default="mikrotik", help="router plugin to use with --router-host (default mikrotik)")
     r.add_argument("--router-host", metavar="HOST", help="router address for the chosen --router plugin")
     r.add_argument("--router-user", default=os.environ.get("WHOSONMYWIFI_ROUTER_USER", "admin"))
-    r.add_argument("--router-port", type=int, help="API port (MikroTik: 8728, or 8729 with --router-ssl)")
+    r.add_argument("--router-port", type=_ranged(int, 1, 65535), help="API port (MikroTik: 8728, or 8729 with --router-ssl)")
     r.add_argument("--router-ssl", action="store_true", help="use the TLS API (MikroTik api-ssl)")
     r.add_argument("--router-insecure", action="store_true", help="accept the router's self-signed TLS certificate")
     r.add_argument("--router-interface", help="interface for the traffic sample (default: auto, usually 'bridge')")
-    r.add_argument("--sample", type=int, default=3, help="seconds of live traffic to sample (default 3, 0 = off)")
+    r.add_argument(
+        "--sample",
+        type=_ranged(int, 1, 30, zero_ok=True),
+        default=3,
+        help="seconds of live traffic to sample (default 3, 0 = off)",
+    )
     a = p.add_argument_group("AI (optional, off by default)")
     a.add_argument(
         "--ai", metavar="PROVIDER", default=None, help="anthropic | openai | gemini | ollama | command (or set WHOSONMYWIFI_AI)"
@@ -67,14 +87,16 @@ def build_parser() -> argparse.ArgumentParser:
 
     w = sub.add_parser("web", parents=[common], help="open the live network map in your browser")
     _add_scan_args(w)
-    w.add_argument("--port", type=int, default=8787)
-    w.add_argument("--interval", type=int, default=60, help="rescan every N seconds (0 = only on demand)")
+    w.add_argument("--port", type=_ranged(int, 1, 65535), default=8787)
+    w.add_argument(
+        "--interval", type=_ranged(int, 10, 86400, zero_ok=True), default=60, help="rescan every N seconds (0 = only on demand)"
+    )
     w.add_argument("--no-open", action="store_true", help="don't open the browser automatically")
     w.add_argument("--notify", action="store_true", help="desktop notification when a new device joins")
 
     wa = sub.add_parser("watch", parents=[common], help="keep scanning and alert when a new device joins")
     _add_scan_args(wa)
-    wa.add_argument("--interval", type=int, default=120, help="seconds between scans (default 120)")
+    wa.add_argument("--interval", type=_ranged(int, 10, 86400), default=120, help="seconds between scans (default 120)")
     wa.add_argument("--notify", action="store_true", help="desktop notification too")
     wa.add_argument(
         "--offline-alert",
@@ -92,7 +114,7 @@ def build_parser() -> argparse.ArgumentParser:
     hi = sub.add_parser("history", parents=[common], help="devices and events recorded by the monitor")
     hi.add_argument("what", nargs="?", choices=["devices", "events", "scans"], default="events")
     hi.add_argument("--config", metavar="FILE", help="read the history path from this config")
-    hi.add_argument("--days", type=float, default=7, help="how far back for events and scans (default 7)")
+    hi.add_argument("--days", type=_ranged(float, 0.01, 3650), default=7, help="how far back for events and scans (default 7)")
     hi.add_argument("--json", action="store_true", help="print JSON")
 
     rp = sub.add_parser("report", parents=[common], help="make a shareable WiFi Report Card (SVG)")
@@ -102,7 +124,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     sp = sub.add_parser("speedtest", parents=[common], help="test your internet speed and keep a history")
     sp.add_argument("--history", action="store_true", help="only show past results, don't run a test")
-    sp.add_argument("--seconds", type=float, default=6.0, help="download time budget in seconds (default 6)")
+    sp.add_argument("--seconds", type=_ranged(float, 0.2, 60), default=6.0, help="download time budget in seconds (default 6)")
     sp.add_argument("--json", action="store_true", help="print the result as JSON")
 
     k = sub.add_parser("known", parents=[common], help="label the devices you recognize")
@@ -195,18 +217,29 @@ def make_scanner(args, t: T, store: Store | None, quiet: bool = False):
 
 def notify(title: str, body: str) -> None:
     try:
+        # Device names come from the network, so they're passed as data (argv / environment), never spliced
+        # into a script where quotes or $(...) could run code.
         if sys.platform == "darwin":
-            script = f"display notification {json.dumps(body)} with title {json.dumps(title)}"
-            subprocess.run(["osascript", "-e", script], timeout=5, check=False)
+            script = [
+                "-e",
+                "on run argv",
+                "-e",
+                "display notification (item 2 of argv) with title (item 1 of argv)",
+                "-e",
+                "end run",
+            ]
+            # Title first: it is our app name, so the first argument never starts with "-" and is never read as an option.
+            subprocess.run(["osascript", *script, title, body], timeout=5, check=False)
         elif sys.platform.startswith("linux") and shutil.which("notify-send"):
-            subprocess.run(["notify-send", title, body], timeout=5, check=False)
+            subprocess.run(["notify-send", "--", title, body], timeout=5, check=False)
         elif sys.platform == "win32":
             ps = (
                 "[reflection.assembly]::loadwithpartialname('System.Windows.Forms') | Out-Null;"
                 "$n=New-Object System.Windows.Forms.NotifyIcon;$n.Icon=[System.Drawing.SystemIcons]::Information;"
-                f"$n.Visible=$true;$n.ShowBalloonTip(8000,{json.dumps(title)},{json.dumps(body)},'Warning');Start-Sleep 9"
+                "$n.Visible=$true;$n.ShowBalloonTip(8000,$env:WIFIWHO_TITLE,$env:WIFIWHO_BODY,'Warning');Start-Sleep 9"
             )
-            subprocess.Popen(["powershell", "-NoProfile", "-Command", ps])
+            env = {**os.environ, "WIFIWHO_TITLE": title, "WIFIWHO_BODY": body}
+            subprocess.Popen(["powershell", "-NoProfile", "-NonInteractive", "-Command", ps], env=env)
     except Exception:
         pass
 
@@ -568,6 +601,12 @@ def cmd_plugins(args, t: T) -> int:
 
 def main(argv: list[str] | None = None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
+    # A console or a redirected file that can't show a character gets "?" instead of a crash (e.g. Windows cp1252).
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(errors="replace")  # type: ignore[union-attr]
+        except (AttributeError, ValueError):
+            pass
     # `whos-on-my-wifi` alone, or with only flags, means `scan`
     if not any(a in COMMANDS for a in argv) and not any(a in ("-h", "--help", "--version") for a in argv):
         argv = ["scan", *argv]
@@ -603,3 +642,6 @@ def main(argv: list[str] | None = None) -> int:
         except OSError:
             pass
         return 0
+    except OSError as exc:  # unwritable folder, full disk, missing permission: one clear line, no traceback
+        print(t("os_error", err=f"{exc.strerror or exc}" + (f": {exc.filename}" if exc.filename else "")), file=sys.stderr)
+        return 1

@@ -115,7 +115,7 @@ class History:
                 "INSERT INTO scans (site, network, started, duration, devices, bandwidth_source, demo) VALUES (?,?,?,?,?,?,?)",
                 (site, res.network, res.started_at, res.duration, len(res.devices), res.bandwidth_source, int(res.demo)),
             )
-            scan_id = int(cur.lastrowid)
+            scan_id = int(cur.lastrowid or 0)
             for d in res.devices:
                 key = (d.mac or d.ip).lower()
                 name = d.display_name
@@ -141,7 +141,7 @@ class History:
                 "INSERT INTO events (ts, site, kind, mac, ip, name, detail, delivered) VALUES (?,?,?,?,?,?,?,?)",
                 (ev.ts, ev.site, ev.kind, ev.mac, ev.ip, ev.name, ev.detail, ev.delivered),
             )
-        ev.id = int(cur.lastrowid)
+        ev.id = int(cur.lastrowid or 0)
         return ev
 
     def mark_delivered(self, event_ids: list[int], channels: list[str]) -> None:
@@ -159,13 +159,15 @@ class History:
 
     # reading ---------------------------------------------------------------
     def devices(self, site: str | None = None) -> list[dict]:
-        q, args = "SELECT * FROM devices", []
+        q = "SELECT * FROM devices"
+        args: list[object] = []
         if site:
             q, args = q + " WHERE site=?", [site]
         return [dict(r) for r in self.db.execute(q + " ORDER BY last_seen DESC", args)]
 
     def events(self, since: float = 0.0, site: str | None = None, limit: int = 200) -> list[Event]:
-        q, args = "SELECT * FROM events WHERE ts >= ?", [since]
+        q = "SELECT * FROM events WHERE ts >= ?"
+        args: list[object] = [since]
         if site:
             q += " AND site=?"
             args.append(site)
@@ -186,7 +188,8 @@ class History:
         ]
 
     def scans(self, since: float = 0.0, site: str | None = None, limit: int = 500) -> list[dict]:
-        q, args = "SELECT * FROM scans WHERE started >= ?", [since]
+        q = "SELECT * FROM scans WHERE started >= ?"
+        args: list[object] = [since]
         if site:
             q += " AND site=?"
             args.append(site)

@@ -82,7 +82,9 @@ def location_ok(location: str, ip: str) -> bool:
 
 
 def fetch_description(location: str, timeout_s: float = 1.5) -> tuple[str, str, str]:
-    req = urllib.request.Request(location, headers={"User-Agent": f"whos-on-my-wifi/{__version__}"})
+    if not location.startswith("http://"):
+        return "", "", ""
+    req = urllib.request.Request(location, headers={"User-Agent": f"whos-on-my-wifi/{__version__}"})  # noqa: S310
     try:
         with urllib.request.urlopen(req, timeout=timeout_s) as r:  # noqa: S310 - http on the local network only
             return parse_description(r.read(MAX_DESC_BYTES).decode("utf-8", "replace"))
