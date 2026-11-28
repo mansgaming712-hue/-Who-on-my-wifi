@@ -84,3 +84,15 @@ class Store:
 
     def finish_scan(self, network: str, now: float | None = None) -> None:
         self.data.setdefault("scanned", {})[network] = now or time.time()
+
+    def last_seen(self, network: str, mac: str) -> float | None:
+        entry = self.data["seen"].get(network, {}).get(mac.lower())
+        return float(entry["last"]) if entry and "last" in entry else None
+
+    def previous_scan(self, network: str) -> float | None:
+        when = self.data.get("scanned", {}).get(network)
+        return float(when) if when else None
+
+    def seen_at(self, network: str, when: float, tolerance: float = 1.0) -> list[str]:
+        """MACs whose last sighting was the scan at ``when``."""
+        return [mac for mac, e in self.data["seen"].get(network, {}).items() if abs(float(e.get("last", 0)) - when) <= tolerance]

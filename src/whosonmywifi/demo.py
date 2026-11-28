@@ -10,7 +10,7 @@ from __future__ import annotations
 import random
 import time
 
-from .classify import classify
+from .classify import guess
 from .models import Device, ScanResult
 from .oui import is_randomized, lookup_vendor
 
@@ -48,12 +48,15 @@ def demo_result(lang: str = "en", seed: int | None = None, with_bandwidth: bool 
         d.randomized_mac = is_randomized(mac)
         d.is_gateway = ip.endswith(".1")
         d.is_self = ip.endswith(".10")
-        d.device_type, d.type_reason = classify(d)
+        d.device_type, d.type_reason, d.type_confidence = guess(d)
+        d.name_source = "mdns" if host else ""
         d.first_seen = now - rnd.randint(3600, 86400 * 30)
         d.last_seen = now
         if ip.endswith(".66"):
             d.is_new = True
             d.first_seen = now - 90
+        if ip.endswith(".77"):
+            d.back_after_days = 12
         if with_bandwidth:
             jitter = 0.7 + rnd.random() * 0.6
             d.rx_bps = rx * 1_000_000 * jitter
@@ -70,4 +73,5 @@ def demo_result(lang: str = "en", seed: int | None = None, with_bandwidth: bool 
         bandwidth_source="demo" if with_bandwidth else "",
         bandwidth_seconds=3 if with_bandwidth else 0,
         demo=True,
+        gone=[{"mac": "02:00:5e:00:00:99", "name": "Laptop Papa" if lang == "id" else "Dad's laptop"}],
     )

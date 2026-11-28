@@ -183,4 +183,5 @@ def enrich(devices: list[Device], provider: str, model: str | None = None) -> in
         if dtype and d.device_type == "unknown":
             d.device_type = dtype
             d.type_reason = f"AI ({provider})"
+            d.type_confidence = "low"  # a language model's guess is a hint, not a measurement
     return updated

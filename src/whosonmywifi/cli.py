@@ -18,7 +18,7 @@ from .oui import normalize_mac
 from .render import Style, render_summary, render_table, supports_color
 from .store import Store
 
-COMMANDS = ("scan", "web", "watch", "report", "known", "update-oui", "plugins")
+COMMANDS = ("scan", "web", "watch", "report", "known", "speedtest", "update-oui", "plugins")
 
 
 def _add_scan_args(p: argparse.ArgumentParser) -> None:
@@ -74,10 +74,21 @@ def build_parser() -> argparse.ArgumentParser:
     _add_scan_args(wa)
     wa.add_argument("--interval", type=int, default=120, help="seconds between scans (default 120)")
     wa.add_argument("--notify", action="store_true", help="desktop notification too")
+    wa.add_argument(
+        "--offline-alert",
+        action="store_true",
+        help="also alert when a labeled device (e.g. your CCTV) drops off the network, and when it's back",
+    )
 
     rp = sub.add_parser("report", parents=[common], help="make a shareable WiFi Report Card (SVG)")
     _add_scan_args(rp)
-    rp.add_argument("-o", "--output", default="wifi-report-card.svg")
+    rp.add_argument("-o", "--output", default=None, help="file name (default wifi-report-card.svg)")
+    rp.add_argument("--story", action="store_true", help="1080x1920 story size for Instagram / TikTok / WhatsApp")
+
+    sp = sub.add_parser("speedtest", parents=[common], help="test your internet speed and keep a history")
+    sp.add_argument("--history", action="store_true", help="only show past results, don't run a test")
+    sp.add_argument("--seconds", type=float, default=6.0, help="download time budget in seconds (default 6)")
+    sp.add_argument("--json", action="store_true", help="print the result as JSON")
 
     k = sub.add_parser("known", parents=[common], help="label the devices you recognize")
     ksub = k.add_subparsers(dest="kcmd")
@@ -185,6 +196,35 @@ def notify(title: str, body: str) -> None:
         pass
 
 
+class PresenceTracker:
+    """Notices when a watched device drops off the network and when it comes back.
+
+    A device counts as offline only after ``misses`` scans in a row without it, so one lost ping isn't an alarm.
+    """
+
+    def __init__(self, misses: int = 2):
+        self.misses = misses
+        self.missed: dict[str, int] = {}
+        self.offline: set[str] = set()
+        self.ever_seen: set[str] = set()
+
+    def update(self, present: set[str], watched: set[str]) -> tuple[list[str], list[str]]:
+        went, back = [], []
+        for key in sorted(watched):
+            if key in present:
+                self.missed[key] = 0
+                if key in self.offline:
+                    self.offline.discard(key)
+                    back.append(key)
+                self.ever_seen.add(key)
+            elif key in self.ever_seen and key not in self.offline:
+                self.missed[key] = self.missed.get(key, 0) + 1
+                if self.missed[key] >= self.misses:
+                    self.offline.add(key)
+                    went.append(key)
+        return went, back
+
+
 def _new_device_line(d, t: T) -> str:
     name = d.display_name or d.vendor or t("t_unknown")
     return f"{name} · {d.ip} · {t.type_label(d.device_type)} · {d.mac}"
@@ -243,6 +283,9 @@ def cmd_watch(args, t: T) -> int:
     st = Style(False if args.no_color else supports_color())
     seen: set[str] = set()
     first = True
+    presence = PresenceTracker()
+    if args.offline_alert and store is not None:
+        print(st.dim(t("watch_offline_on", n=len(store.known))))
     try:
         while True:
             res = scan()
@@ -256,6 +299,19 @@ def cmd_watch(args, t: T) -> int:
                 print(st.red(f"[{stamp}] 🚨 {t('status_new')}: {line}") + "\a")
                 if args.notify:
                     notify(APP_NAME, line)
+            if args.offline_alert and store is not None:
+                watched = set(store.known)
+                went, back = presence.update({d.mac.lower() for d in res.devices if d.mac}, watched)
+                for mac in went:
+                    line = t("went_offline", name=store.known.get(mac, mac))
+                    print(st.yellow(f"[{stamp}] 📴 {line}") + "\a")
+                    if args.notify:
+                        notify(APP_NAME, line)
+                for mac in back:
+                    line = t("online_again", name=store.known.get(mac, mac))
+                    print(st.green(f"[{stamp}] ✅ {line}"))
+                    if args.notify:
+                        notify(APP_NAME, line)
             seen |= current
             first = False
             if args.demo:
@@ -270,9 +326,51 @@ def cmd_report(args, t: T) -> int:
 
     store = None if args.demo else Store()
     res = make_scanner(args, t, store)()
-    with open(args.output, "w", encoding="utf-8") as f:
-        f.write(report_svg(res, t))
-    print(args.output)
+    output = args.output or ("wifi-report-story.svg" if args.story else "wifi-report-card.svg")
+    with open(output, "w", encoding="utf-8") as f:
+        f.write(report_svg(res, t, story=args.story))
+    print(output)
+    return 0
+
+
+def cmd_speedtest(args, t: T) -> int:
+    from . import speedtest as sp
+
+    st = Style(False if args.no_color else supports_color())
+    if not args.history:
+        base = sp.server()
+        if not args.json:
+            print(st.dim(t("speed_running", server=sp.server_name(base), secs=round(args.seconds * 5 / 3 + 1))), file=sys.stderr)
+        try:
+            result = sp.run(base, seconds=args.seconds)
+        except Exception as exc:  # network errors, server down, proxy...
+            print(t("speed_failed", err=exc), file=sys.stderr)
+            return 1
+        rows = sp.save_result(result)
+        if args.json:
+            print(json.dumps(result, indent=2))
+            return 0
+        line = t("speed_result", down=sp.fmt_mbps(result["down_bps"]), up=sp.fmt_mbps(result["up_bps"]), ping=result["ping_ms"])
+        print(st.bold(line))
+    else:
+        rows = sp.load_history()
+        if args.json:
+            print(json.dumps(rows, indent=2))
+            return 0
+        if not rows:
+            print(t("speed_none"))
+            return 0
+        for r in rows[-10:]:
+            stamp = time.strftime("%Y-%m-%d %H:%M", time.localtime(r.get("time", 0)))
+            down, up = sp.fmt_mbps(r.get("down_bps")), sp.fmt_mbps(r.get("up_bps"))
+            print(f"{stamp}  ↓ {down:>11}  ↑ {up:>11}  {r.get('ping_ms', '-')} ms")
+    last = rows[-20:]
+    downs = [r["down_bps"] for r in last]
+    if len(downs) > 1:
+        avg = sp.fmt_mbps(sum(downs) / len(downs))
+        print(st.dim(t("speed_history", n=len(downs), spark=sp.sparkline(downs), avg=avg)))
+    if not args.history:
+        print(st.dim(t("speed_privacy", server=last[-1].get("server", ""))))
     return 0
 
 
@@ -341,6 +439,7 @@ def main(argv: list[str] | None = None) -> int:
         "watch": cmd_watch,
         "report": cmd_report,
         "known": cmd_known,
+        "speedtest": cmd_speedtest,
         "update-oui": cmd_update_oui,
         "plugins": cmd_plugins,
     }

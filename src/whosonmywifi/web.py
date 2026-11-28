@@ -127,8 +127,10 @@ def make_handler(dash: Dashboard):
                 if not dash.result:
                     return self._send(404, b"no scan yet", "text/plain")
                 lang = "id" if "lang=id" in self.path else "en"
-                svg = report_svg(dash.result, T(lang)).encode()
-                return self._send(200, svg, "image/svg+xml", {"Content-Disposition": 'inline; filename="wifi-report-card.svg"'})
+                story = "story=1" in self.path
+                svg = report_svg(dash.result, T(lang), story=story).encode()
+                name = "wifi-report-story.svg" if story else "wifi-report-card.svg"
+                return self._send(200, svg, "image/svg+xml", {"Content-Disposition": f'inline; filename="{name}"'})
             self._send(404, b"not found", "text/plain")
 
         def do_POST(self):

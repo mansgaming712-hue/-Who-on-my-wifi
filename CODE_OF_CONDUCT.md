@@ -32,7 +32,7 @@ Examples of unacceptable behavior:
 ## Enforcement
 
 Report problems privately to the maintainers through
-[GitHub's private vulnerability / contact form](https://github.com/mansgaming712-hue/whos-on-my-wifi/security/advisories/new)
+[GitHub's private vulnerability / contact form](https://github.com/mansgaming712-hue/-Who-on-my-wifi/security/advisories/new)
 or by contacting a maintainer on GitHub. All reports will be reviewed promptly and fairly, and the reporter's
 privacy will be respected.
 

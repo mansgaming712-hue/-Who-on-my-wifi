@@ -14,6 +14,7 @@ Thumbs.db
 *.svg.tmp
 card.svg
 wifi-report-card*.svg
+wifi-report-story*.svg
 
 # promo video
 promo/node_modules/

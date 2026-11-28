@@ -1,168 +1,191 @@
-<div align="center">
+# Who's On My WiFi
 
 [English](README.md) · **Bahasa Indonesia**
 
-<img src="docs/img/banner-id.png" alt="Who's On My WiFi: lihat semua perangkat di WiFi kamu sendiri, dashboard peta radar live" width="100%">
+Lihat semua perangkat di WiFi kamu sendiri: kira-kira itu apa, buatan siapa, dan pernah kelihatan sebelumnya atau belum.
+Jalan di komputer kamu. Tanpa akun, tanpa cloud, tanpa root, tanpa dependency.
 
-[![CI](https://github.com/mansgaming712-hue/whos-on-my-wifi/actions/workflows/ci.yml/badge.svg)](https://github.com/mansgaming712-hue/whos-on-my-wifi/actions/workflows/ci.yml)
-![Python](https://img.shields.io/badge/python-3.9%2B-blue)
-![Dependencies](https://img.shields.io/badge/dependencies-0-brightgreen)
-![License](https://img.shields.io/badge/license-MIT-green)
-![Bahasa](https://img.shields.io/badge/UI-English%20%7C%20Bahasa%20Indonesia-orange)
-[![Good first issues](https://img.shields.io/badge/good%20first%20issues-welcome-blueviolet)](docs/GOOD_FIRST_ISSUES.md)
+[![CI](https://github.com/mansgaming712-hue/-Who-on-my-wifi/actions/workflows/ci.yml/badge.svg)](https://github.com/mansgaming712-hue/-Who-on-my-wifi/actions/workflows/ci.yml)
+![Python 3.9+](https://img.shields.io/badge/python-3.9%2B-3b4a43)
+![Tanpa dependency](https://img.shields.io/badge/dependencies-0-3b4a43)
+![MIT](https://img.shields.io/badge/license-MIT-3b4a43)
 
-<br><br>
-
-<img src="docs/img/demo.gif" alt="Demo Who's On My WiFi: peta radar perangkat di jaringan rumah" width="820">
-
-</div>
+<img src="docs/img/demo.gif" alt="Peta radar di dashboard: router di tengah, perangkat di sekelilingnya, garis sapuan lewat di atasnya" width="100%">
 
 ```bash
-pipx install git+https://github.com/mansgaming712-hue/whos-on-my-wifi
-wifiwho web      # peta jaringan live di browser
+pipx install git+https://github.com/mansgaming712-hue/-Who-on-my-wifi
+wifiwho web --lang id        # peta live di browser
+wifiwho web --demo --lang id # sama, pakai perangkat palsu
 ```
 
-Tanpa akun, tanpa cloud, tanpa root, tanpa dependency. Data jaringan kamu nggak keluar dari komputer
-(kecuali kamu nyalain tebakan AI yang opsional, lihat di bawah).
+## Bisa apa aja
 
-## ✨ Bisa apa aja
+- **Peta radar live** di browser. Perangkat yang belum kamu kasih nama ditandai, yang baru berdenyut.
+- **Nemuin perangkat di jaringan tempat kamu nyambung**: ping dan ARP sweep, nama dari mDNS, NetBIOS, UPnP dan DNS, merek dari daftar IEEE (35.000+ pembuat, sudah dibundel).
+- **Bilang seberapa yakin.** Tiap tebakan jenis ditandai *yakin*, *kemungkinan* atau *tebakan*. HP yang pakai MAC acak (privat) ditandai begitu dan nggak pernah dikasih merek karangan.
+- **Nangkep orang asing.** Kasih nama ke perangkat yang kamu kenal; yang baru atau belum dikenal langsung kelihatan. Juga ngasih tahu kalau ada perangkat yang muncul lagi setelah berhari-hari, atau yang offline sejak scan terakhir.
+- **Mode pantau (watch)** dengan notifikasi desktop kalau ada perangkat baru masuk, plus `--offline-alert` kalau perangkat yang sudah kamu kasih nama hilang.
+- **Pemakaian per perangkat yang beneran** dari router MikroTik (cuma baca). Tanpa itu, ditulis "nggak tersedia" dan nggak ada angka.
+- **Tes kecepatan internet** dengan riwayat lokal yang bisa kamu tunjukin ke ISP.
+- **Rapor WiFi**, ukuran post 4:5 atau story 9:16. Cuma jumlah dan jenis: nggak ada IP, MAC atau nama.
+- **Tebakan AI opsional** buat perangkat yang nggak ketebak aturan. Mati secara bawaan.
+- **Bahasa Inggris dan Bahasa Indonesia** di terminal dan dashboard.
 
-- 🗺️ **Peta radar live** di browser: semua perangkat muter di sekitar router, yang belum dikenal berdenyut, yang baru teriak `🚨 BARU`.
-- 🔍 **Nemuin semua perangkat di LAN kamu**: ping + ARP sweep, merek dari alamat MAC (35.000+ vendor IEEE sudah dibundel), nama dari mDNS dan reverse DNS.
-- 🧠 **Nebak jenis perangkatnya**: HP, laptop, smart TV, CCTV, printer, PS5, colokan pintar ESP32... dari [daftar fingerprint komunitas](src/whosonmywifi/data/fingerprints.json) yang bisa kamu tambah lewat satu PR.
-- 🕵️ **Nangkep orang asing**: kasih nama ke perangkat yang kamu kenal, nanti yang baru atau belum dikenal langsung kelihatan. HP yang pakai MAC acak ("private") juga dikenali.
-- 🚨 **Mode pantau (watch)**: scan terus dan munculin notifikasi desktop kalau ada perangkat baru masuk.
-- 📊 **Pemakaian bandwidth per perangkat yang beneran** dari router **MikroTik** (API read-only). Nggak pakai MikroTik? Bakal dibilang terus terang, angkanya nggak pernah dikarang.
-- 🏅 **Rapor WiFi**: gambar yang bisa dibagikan, isinya nilai jaringan kamu (A sampai F). Nggak ada IP, MAC atau nama di situ, jadi aman di-posting.
-- 🤖 **Tebakan AI opsional** buat perangkat yang nggak ketebak: Claude, OpenAI, Gemini, model lokal Ollama, atau CLI apa aja kayak `claude -p` / `codex exec`. Mati secara bawaan.
-- 🌏 **Bahasa Inggris dan Bahasa Indonesia** di semua tampilan, otomatis ngikutin bahasa sistem. Ganti pakai `--lang` atau tombol EN/ID.
-- 🔌 **Plugin router**: MikroTik sudah ada, merek lain [nunggu kamu](docs/ROUTER_PLUGINS.md).
+<img src="docs/img/dashboard-id.png" alt="Dashboard: peta radar di kiri, daftar perangkat di kanan, data demo" width="100%">
 
-<table>
-<tr>
-<td width="62%"><img src="docs/img/dashboard-id.png" alt="Dashboard dengan peta radar dan daftar perangkat"></td>
-<td width="38%"><img src="docs/img/report-card-id.png" alt="Rapor WiFi, nilai F"></td>
-</tr>
-</table>
+## Instal
 
-## 🚀 Instal
-
-Butuh Python 3.9 atau lebih baru, di Linux, macOS atau Windows.
+Python 3.9 atau lebih baru, di Linux, macOS atau Windows.
 
 ```bash
-# paling disarankan: instal terpisah
-pipx install git+https://github.com/mansgaming712-hue/whos-on-my-wifi
-
-# atau pakai pip
-pip install git+https://github.com/mansgaming712-hue/whos-on-my-wifi
+pipx install git+https://github.com/mansgaming712-hue/-Who-on-my-wifi   # disarankan
+pip install git+https://github.com/mansgaming712-hue/-Who-on-my-wifi    # atau pip biasa
 ```
 
-Kamu dapat dua perintah yang fungsinya sama: `whos-on-my-wifi` dan versi pendeknya `wifiwho`.
+Kamu dapat dua perintah yang sama persis: `whos-on-my-wifi` dan versi pendeknya `wifiwho`.
+Semua perintah bisa pakai `--demo`, yang nampilin perangkat palsu dan nggak nge-scan apa pun.
 
-Mau coba dulu tanpa scan apa-apa? Semua perintah bisa pakai `--demo`, isinya perangkat palsu:
+**Docker (cuma Linux)**, karena container-nya harus pakai jaringan host supaya bisa lihat perangkat kamu:
 
 ```bash
-wifiwho web --demo
+docker build -t wifiwho https://github.com/mansgaming712-hue/-Who-on-my-wifi.git
+docker run --rm --network host wifiwho --lang id
 ```
 
-## 🧭 Cara pakai
+## Cara pakai
 
 ```bash
-wifiwho                       # scan sekarang, tampilkan tabel
-wifiwho web                   # peta live di http://127.0.0.1:8787
-wifiwho watch --notify        # kabari aku kalau ada perangkat baru
-wifiwho report -o rapor.svg   # bikin Rapor WiFi
+wifiwho                         # scan sekarang, tampilkan tabel
+wifiwho web                     # peta live di http://127.0.0.1:8787
+wifiwho watch --notify          # kasih tahu kalau ada perangkat baru masuk
+wifiwho watch --offline-alert   # ...dan kalau perangkat yang kukasih nama hilang
+wifiwho speedtest               # tes kecepatan internet, simpan riwayatnya
+wifiwho speedtest --history     # lihat hasil sebelumnya
+wifiwho report -o rapor.svg     # Rapor WiFi
+wifiwho report --story          # sama, 1080x1920 buat story
 wifiwho known add 9c:2e:a1:5a:6b:21 "HP Mama"
-wifiwho known list
-wifiwho scan --json           # buat script
-wifiwho --lang en             # paksa Bahasa Inggris
-wifiwho update-oui            # perbarui daftar vendor dari IEEE
+wifiwho scan --json             # buat script
+wifiwho --lang en               # Bahasa Inggris
+wifiwho update-oui              # perbarui daftar merek dari IEEE
 ```
 
-`✓` dikenal · `•` komputer ini · `?` belum dikasih nama · `!` belum pernah terlihat di jaringan ini.
+Yang tampil di terminal (data demo):
 
-Scan pertama di sebuah jaringan cuma "kenalan" dulu, jadi belum ada yang ditandai baru sampai scan kedua.
+```
+   IP             Nama             Jenis                Merek              MAC                Pemakaian ↓/↑
+─  ─────────────  ───────────────  ───────────────────  ─────────────────  ─────────────────  ─────────────
+✓  192.168.88.1   MikroTik-hAP     Router               MikroTik           48:8f:5a:11:22:01  0/0
+•  192.168.88.10  Laptop Arsya     Laptop / PC          ASUS               f0:2f:74:aa:bb:10  2.7M/508k
+?  192.168.88.11  Ayu-MacBook-Air  Laptop / PC          Apple              8c:85:90:33:44:11  5.3M/992k
+✓  192.168.88.30  TV Ruang Tamu    Smart TV             LG                 c8:08:e9:10:20:30  15.6M/505k
+!  192.168.88.66  -                HP?                  MAC acak (privat)  de:ad:be:ef:66:66  34.5M/4.9M
 
-## 📊 Bandwidth pakai MikroTik
+Ketemu 13 perangkat dalam 4.2 detik.
+! 1 perangkat belum pernah kelihatan sebelumnya di jaringan ini.
+↩ PS5-Kamar muncul lagi setelah 12 hari menghilang.
+↓ 1 perangkat offline sejak scan terakhir: Laptop Papa
+Jenis yang ada ? di belakangnya cuma tebakan lemah (petunjuknya cuma satu, misal merek atau MAC acak).
+```
 
-Komputer biasa nggak bisa lihat trafik perangkat lain di WiFi, dan tool ini nggak bakal pura-pura bisa.
-Kalau router kamu MikroTik, pemakaian per perangkat bisa dibaca langsung dari RouterOS:
+`✓` sudah dikasih nama · `•` komputer ini · `?` belum dikasih nama · `!` belum pernah kelihatan di jaringan ini.
+Scan pertama di sebuah jaringan cuma mencatat apa yang ada, jadi belum ada yang "baru" sampai scan kedua.
+
+## Seberapa akurat?
+
+Semua yang ditampilkan ada sumbernya, dan bisa kamu cek di panel detail dashboard.
+
+- **Daftar perangkat:** ping sweep plus tabel ARP dari OS. Di Linux, entri lama dari perangkat yang sudah pergi dicek ulang lalu dibuang. Perangkat yang lagi tidur bisa belum muncul sampai bangun.
+- **Nama:** dari perangkatnya sendiri (mDNS, NetBIOS, UPnP), lalu DNS lokal, lalu DHCP lease MikroTik kamu. Sumbernya ditampilkan. Kosong kalau nggak ada yang jawab.
+- **Merek:** separuh awal MAC, dari daftar IEEE. Kosong buat MAC acak (privat), karena itu dikarang sendiri sama HP-nya.
+- **Jenis:** poin dari [aturan fingerprint](src/whosonmywifi/data/fingerprints.json) untuk nama, port terbuka dan merek. Beberapa petunjuk yang cocok jadi *yakin*, satu petunjuk nama atau port *kemungkinan*, cuma merek atau skornya mepet *tebakan*. Selain itu "Nggak dikenal".
+- **Pemakaian:** dari router MikroTik kamu, diukur beberapa detik. Tanpa itu ditulis "Nggak tersedia" dan nggak pernah dikira-kira.
+
+## Pemakaian per perangkat (MikroTik)
+
+Komputer di WiFi nggak bisa lihat trafik perangkat lain, dan tool ini nggak bakal pura-pura bisa.
+Kalau router kamu MikroTik, pemakaian per perangkat dibaca langsung dari RouterOS:
 
 ```bash
 export WHOSONMYWIFI_ROUTER_PASSWORD='...'   # atau nanti ditanya
 wifiwho web --mikrotik 192.168.88.1 --router-user wifiwho
 ```
 
-Yang dibaca: DHCP lease (nama asli perangkat), tabel ARP dan trafik live (`/tool/torch`, atau counter simple queue).
-**Nggak pernah ngubah apa pun** di router. [Panduan MikroTik](docs/MIKROTIK.md) nunjukin cara bikin user read-only cukup dua baris.
+Yang dibaca: DHCP lease, tabel ARP dan trafik live (`/tool/torch`, atau counter simple queue).
+**Nggak pernah ngubah apa pun** di router. [Panduan MikroTik](docs/MIKROTIK.md) nunjukin cara bikin user read-only.
 
-## 🤖 Tebakan AI (opsional)
+## Tes kecepatan
 
-Mati secara bawaan. Kalau dinyalain, yang dikirim cuma perangkat yang nggak ketebak sama aturan, dan cuma
-vendor, hostname, port yang terbuka dan bagian terakhir IP-nya. **Alamat MAC dan IP lengkap nggak pernah dikirim.**
+`wifiwho speedtest` download dan upload beberapa detik ke tes kecepatan publik Cloudflare
+(`speed.cloudflare.com`), cuma pas kamu jalanin, lalu hasilnya disimpan di komputer kamu.
+`--history` nampilin hasil sebelumnya dengan grafik kecil. Pakai server lain yang endpoint-nya sama lewat
+`WHOSONMYWIFI_SPEEDTEST_URL`. Kalau gagal, ditulis gagal dan nggak ada yang disimpan.
 
-| Provider | Cara nyalain | Butuh |
-|---|---|---|
-| Claude | `--ai anthropic` | `pip install "whos-on-my-wifi[anthropic]"`, `ANTHROPIC_API_KEY` |
-| OpenAI | `--ai openai` | `pip install "whos-on-my-wifi[openai]"`, `OPENAI_API_KEY` |
-| Gemini | `--ai gemini` | `pip install "whos-on-my-wifi[gemini]"`, `GEMINI_API_KEY` |
-| Ollama (lokal, gratis) | `--ai ollama` | Ollama jalan, model bawaan `llama3.2` |
-| CLI apa aja | `--ai command` | `WHOSONMYWIFI_AI_CMD="claude -p"` atau `"codex exec"` |
+## Rapor WiFi
 
-Biar nggak ngetik terus, set `WHOSONMYWIFI_AI=ollama`. Pilih model pakai `--ai-model` atau `WHOSONMYWIFI_AI_MODEL`.
+<p align="center"><img src="docs/img/report-card-id.png" alt="Rapor WiFi dengan nilai, jumlah dan jenis perangkat, data demo" width="360"></p>
 
-## ⚖️ Catatan etika dan hukum
+Nilai dari A sampai F: turun untuk tiap perangkat yang belum dikasih nama, dan dua kali lebih cepat untuk yang baru.
+Isinya cuma jumlah dan jenis perangkat, jadi aman di-posting. `wifiwho report --story` bikin versi 9:16.
 
-**Cuma scan jaringan milik sendiri atau yang memang kamu kelola.** Itu inti tool ini: tahu apa aja yang ada di WiFi *kamu*.
+## Tebakan AI (opsional)
 
-- Yang di-scan selalu cuma jaringan tempat komputer kamu tersambung sekarang, dan cuma rentang jaringan rumah
-  (10.x, 172.16-31.x, 192.168.x, 100.64.x). Memang sengaja nggak ada opsi buat scan yang lain.
-  Jaringan yang sangat besar dipotong jadi /24 di sekitar kamu.
+Mati secara bawaan. Kalau dinyalain, yang dikirim cuma perangkat yang nggak ketebak aturan, beserta merek,
+hostname, port terbuka dan bagian terakhir IP-nya. **Alamat MAC dan IP lengkap nggak pernah dikirim.**
+Jawaban AI selalu ditandai *tebakan*.
+
+- **Claude:** `--ai anthropic`, butuh `pip install "whos-on-my-wifi[anthropic]"` dan `ANTHROPIC_API_KEY`
+- **OpenAI:** `--ai openai`, butuh `pip install "whos-on-my-wifi[openai]"` dan `OPENAI_API_KEY`
+- **Gemini:** `--ai gemini`, butuh `pip install "whos-on-my-wifi[gemini]"` dan `GEMINI_API_KEY`
+- **Ollama (lokal):** `--ai ollama`, butuh Ollama jalan (model bawaan `llama3.2`)
+- **CLI apa aja:** `--ai command` dengan `WHOSONMYWIFI_AI_CMD="claude -p"` atau `"codex exec"`
+
+Set sekali pakai `WHOSONMYWIFI_AI=ollama`. Pilih model pakai `--ai-model` atau `WHOSONMYWIFI_AI_MODEL`.
+
+## Catatan etika dan hukum
+
+**Cuma scan jaringan milik sendiri atau yang memang kamu kelola.**
+
+- Yang di-scan cuma jaringan tempat komputer kamu nyambung sekarang, dan cuma rentang privat
+  (10.x, 172.16-31.x, 192.168.x, 100.64.x). Sengaja nggak ada opsi buat scan yang lain.
+  Jaringan besar dipotong jadi /24 di sekitar kamu.
 - Tool ini **nggak** nyerang, deauth, nendang, blokir atau nge-lag-in perangkat, nggak nebak password,
-  dan nggak nyadap trafik siapa pun. Yang dikirim cuma ping biasa, satu paket UDP kosong per alamat,
-  dan cek cepat beberapa port umum.
-- Dukungan router sifatnya **read-only**.
+  dan nggak nyadap trafik. Yang dikirim cuma ping biasa, satu paket UDP kosong per alamat, cek beberapa port umum,
+  dan query nama standar (mDNS, NetBIOS, satu pesan pencarian UPnP).
+- Dukungan router sifatnya **cuma baca**.
 - Scan jaringan yang bukan punya kamu (kantor, kafe, kampus, WiFi tetangga) bisa melanggar aturan tempat itu
   atau hukum di daerah kamu. Kalau ragu, izin dulu ke pengelolanya.
 - Nemu orang asing di WiFi kamu? Ganti password WiFi di pengaturan router.
 
-## 🔒 Privasi
+## Privasi
 
 - Semua tetap di komputer kamu. Nama perangkat dan waktu "pertama kelihatan" disimpan di file JSON kecil di
   folder config (`~/.config/whos-on-my-wifi` di Linux; bisa diganti pakai `WHOSONMYWIFI_HOME`).
-- Dashboard web cuma dengerin di `127.0.0.1`, ngecek header `Host`, dan butuh token per sesi buat perubahan.
-- Rapor WiFi isinya cuma jumlah dan jenis perangkat.
+- Dashboard cuma dengerin di `127.0.0.1`, ngecek header `Host` dan butuh token per sesi buat perubahan.
+- Koneksi keluar cuma tes kecepatan dan tebakan AI opsional, itu pun cuma kalau kamu minta.
 
-## 🛠️ Cara kerjanya
+## Cara kerjanya
 
-1. Cari IP, subnet dan gateway kamu dari sistem operasi.
-2. Ping semua alamat dan kirim satu paket UDP kosong supaya OS ngisi tabel ARP.
-3. Baca tabel ARP: itu daftar perangkatnya (IP + MAC).
-4. Cari merek dari separuh awal MAC, nama lewat mDNS / reverse DNS, dan cek beberapa port.
-5. Kasih skor tiap perangkat pakai [aturan fingerprint](src/whosonmywifi/data/fingerprints.json). Skor tertinggi menang.
-6. Opsional: gabungin data dari plugin router dan tanya AI soal sisanya.
+1. Baca IP, subnet dan gateway kamu dari OS.
+2. Ping semua alamat dan kirim satu paket UDP kosong supaya OS ngisi tabel ARP, lalu cek ulang entri yang lama.
+3. Kirim satu pesan pencarian UPnP dan tanya nama tiap perangkat (mDNS, NetBIOS), lalu DNS lokal.
+4. Cari merek dari MAC dan cek beberapa port umum.
+5. Kasih skor tiap perangkat pakai aturan fingerprint dan catat seberapa yakin hasilnya.
+6. Opsional: gabungin data dari router dan tanya AI soal sisanya.
 
-Cuma pakai standard library Python. Nol dependency.
+Cuma pakai standard library Python.
 
-## 🤝 Ikut kontribusi
+## Ikut kontribusi
 
-Project ini sengaja dibikin gampang buat dikontribusi, bahkan buat PR pertama kamu:
+Kontribusi kecil yang nyata sangat diterima:
 
-- 📱 **Tambah fingerprint perangkat** (satu baris JSON): lihat [CONTRIBUTING.md](CONTRIBUTING.md#add-a-device-fingerprint)
-- 🔌 **Tambah plugin router** (OpenWrt, TP-Link, ONT ZTE/Huawei...): lihat [docs/ROUTER_PLUGINS.md](docs/ROUTER_PLUGINS.md)
-- 🌏 **Tambah bahasa**: lihat [CONTRIBUTING.md](CONTRIBUTING.md#add-a-language)
-- 🧩 **Ambil good first issue**: [docs/GOOD_FIRST_ISSUES.md](docs/GOOD_FIRST_ISSUES.md)
+- **Tambah fingerprint perangkat** (satu baris JSON): [CONTRIBUTING.md](CONTRIBUTING.md#add-a-device-fingerprint)
+- **Tambah plugin router** (OpenWrt, TP-Link, ONT ZTE/Huawei): [docs/ROUTER_PLUGINS.md](docs/ROUTER_PLUGINS.md)
+- **Tambah bahasa**: [CONTRIBUTING.md](CONTRIBUTING.md#add-a-language)
+- **Ambil issue pemula**: [docs/GOOD_FIRST_ISSUES.md](docs/GOOD_FIRST_ISSUES.md#bahasa-indonesia)
 
-Pakai AI coding agent (Claude Code, Codex, dll.)? [AGENTS.md](AGENTS.md) dan [CLAUDE.md](CLAUDE.md) ngejelasin struktur dan aturannya.
-
+Pakai AI coding agent? [AGENTS.md](AGENTS.md) ngejelasin struktur dan aturannya.
 Issue dan PR boleh pakai Bahasa Indonesia atau Inggris.
 
-## 📄 Lisensi
+## Lisensi
 
 [MIT](LICENSE). Video promo di `promo/` pakai [Remotion](https://remotion.dev) yang punya lisensi sendiri; lihat [promo/README.md](promo/README.md).
-
-<div align="center">
-
-Kalau tool ini nemuin penyusup di WiFi kamu, kasih ⭐ dan share Rapor WiFi kamu pakai **#WhosOnMyWiFi**
-
-</div>

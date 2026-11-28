@@ -16,6 +16,7 @@ import re
 import socket
 import subprocess
 import sys
+import time
 from concurrent.futures import ThreadPoolExecutor
 
 from .oui import is_valid_mac, normalize_mac
@@ -54,6 +55,38 @@ def parse_arp_a(text: str) -> dict[str, str]:
         if ipm and macm and is_valid_mac(macm.group(1)):
             out[ipm.group(1)] = normalize_mac(macm.group(1))
     return out
+
+
+NEIGH_GONE = ("FAILED", "INCOMPLETE")
+NEIGH_UNSURE = ("STALE", "DELAY", "PROBE")
+
+
+def parse_neigh_states(text: str) -> dict[str, str]:
+    """``ip -4 neigh show`` -> {ip: STATE}, including FAILED/INCOMPLETE entries that have no MAC."""
+    out: dict[str, str] = {}
+    for line in text.splitlines():
+        parts = line.split()
+        if len(parts) >= 2 and re.match(r"^\d+\.\d+\.\d+\.\d+$", parts[0]):
+            out[parts[0]] = parts[-1].upper()
+    return out
+
+
+def unconfirmed_neighbors(ips: set[str], wait_s: float = 3.0, poll_s: float = 0.5) -> set[str]:
+    """Linux only: a cached ARP entry can belong to a device that already left. Poke each IP that didn't answer
+    ping, then watch the kernel's own neighbour state for a few seconds. Returns the IPs that turned out to be gone
+    (FAILED/INCOMPLETE), so they aren't listed as online."""
+    if not ips or not sys.platform.startswith("linux"):
+        return set()
+    for ip in ips:
+        udp_poke(ip)
+    deadline = time.monotonic() + wait_s
+    states: dict[str, str] = {}
+    while True:
+        states = parse_neigh_states(_run(["ip", "-4", "neigh", "show"]))
+        if not any(states.get(ip, "") in NEIGH_UNSURE for ip in ips) or time.monotonic() >= deadline:
+            break
+        time.sleep(poll_s)
+    return {ip for ip in ips if states.get(ip, "") in NEIGH_GONE}
 
 
 def read_arp_table() -> dict[str, str]:

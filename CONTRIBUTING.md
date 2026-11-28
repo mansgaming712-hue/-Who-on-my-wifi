@@ -25,7 +25,7 @@ Also:
 ## Set up
 
 ```bash
-git clone https://github.com/mansgaming712-hue/whos-on-my-wifi
+git clone https://github.com/mansgaming712-hue/-Who-on-my-wifi
 cd whos-on-my-wifi
 python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
 pip install -e ".[dev]"

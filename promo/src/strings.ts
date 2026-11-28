@@ -45,4 +45,4 @@ export const S: Record<Lang, Record<string, string>> = {
   },
 };
 
-export const REPO = "github.com/mansgaming712-hue/whos-on-my-wifi";
+export const REPO = "github.com/mansgaming712-hue/-Who-on-my-wifi";

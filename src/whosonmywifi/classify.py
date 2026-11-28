@@ -76,47 +76,75 @@ def load_rules() -> list[dict]:
     return rules
 
 
-def score(device: Device, rules: list[dict] | None = None) -> dict[str, tuple[int, list[str]]]:
-    """Return {type: (points, [reasons])}."""
+def _score(device: Device, rules: list[dict] | None = None) -> dict[str, tuple[int, list[str], set[str]]]:
     rules = load_rules() if rules is None else rules
     vendor = (device.vendor or "").lower()
-    host = (device.hostname or "").lower()
+    # The device's own UPnP model string counts like a name: "Samsung QE55" says TV as well as a hostname does.
+    host = " ".join(p for p in (device.hostname, device.model) if p).lower()
     ports = set(device.open_ports)
-    totals: dict[str, tuple[int, list[str]]] = {}
+    totals: dict[str, tuple[int, list[str], set[str]]] = {}
     for r in rules:
         w = int(r.get("weight", 1))
-        pts, why = 0, []
+        pts, why, kinds = 0, [], set()
         if host:
             for rx in r["_hostname_re"]:
                 if rx.search(host):
                     pts += W_HOSTNAME * w
                     why.append(f"hostname~{rx.pattern}")
+                    kinds.add("name")
                     break
         hit_ports = ports.intersection(r.get("ports", []))
         if hit_ports:
             pts += W_PORT * w
             why.append("port " + ",".join(str(p) for p in sorted(hit_ports)))
+            kinds.add("port")
         if vendor:
             for v in r.get("vendor", []):
                 if v.lower() in vendor:
                     pts += W_VENDOR * w
                     why.append(f"vendor {v}")
+                    kinds.add("vendor")
                     break
         if pts:
-            cur = totals.get(r["type"], (0, []))
-            totals[r["type"]] = (cur[0] + pts, cur[1] + [f"{r.get('id', '?')}: {', '.join(why)}"])
+            cur = totals.get(r["type"], (0, [], set()))
+            totals[r["type"]] = (cur[0] + pts, cur[1] + [f"{r.get('id', '?')}: {', '.join(why)}"], cur[2] | kinds)
     return totals
 
 
-def classify(device: Device, rules: list[dict] | None = None) -> tuple[str, str]:
-    """Return (device_type, human-readable reason)."""
+def score(device: Device, rules: list[dict] | None = None) -> dict[str, tuple[int, list[str]]]:
+    """Return {type: (points, [reasons])}."""
+    return {k: (v[0], v[1]) for k, v in _score(device, rules).items()}
+
+
+def confidence(kinds: set[str], best: int, runner_up: int) -> str:
+    """How sure a rule-based guess is. Several independent signals that agree: high. One name or port signal: medium.
+    Vendor alone (Xiaomi makes phones, lamps and TVs), or a near tie with another type: low."""
+    if best - runner_up <= 1:
+        return "low"
+    if len(kinds) >= 2:
+        return "high"
+    if kinds & {"name", "port"}:
+        return "medium"
+    return "low"
+
+
+def guess(device: Device, rules: list[dict] | None = None) -> tuple[str, str, str]:
+    """Return (device_type, human-readable reason, confidence)."""
     if device.is_gateway:
-        return "router", "default gateway"
-    totals = score(device, rules)
+        return "router", "default gateway", "high"
+    totals = _score(device, rules)
     if totals:
-        best = max(totals.items(), key=lambda kv: kv[1][0])
-        return best[0], "; ".join(best[1][1])
+        ranked = sorted(totals.items(), key=lambda kv: kv[1][0], reverse=True)
+        best_type, (best, reasons, kinds) = ranked[0]
+        runner_up = ranked[1][1][0] if len(ranked) > 1 else 0
+        return best_type, "; ".join(reasons), confidence(kinds, best, runner_up)
     if device.randomized_mac:
-        # iOS, Android and Windows use random "private" MACs; on home WiFi that's nearly always a phone.
-        return "phone", "private (randomized) MAC"
-    return "unknown", ""
+        # iOS, Android and Windows use random "private" MACs; on home WiFi that's usually a phone, but only usually.
+        return "phone", "private (randomized) MAC", "low"
+    return "unknown", "", ""
+
+
+def classify(device: Device, rules: list[dict] | None = None) -> tuple[str, str]:
+    """Return (device_type, human-readable reason). See guess() for the confidence too."""
+    dtype, reason, _conf = guess(device, rules)
+    return dtype, reason

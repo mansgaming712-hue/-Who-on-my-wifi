@@ -36,14 +36,18 @@ src/whosonmywifi/
   netinfo.py      local IP, prefix, gateway; HOME_RANGES; clamp to /24
   discover.py     ping + UDP poke sweep, ARP table parsers (Linux/macOS/Windows), reverse DNS, port check
   mdns.py         tiny unicast mDNS PTR lookup (names like "Ayu-MacBook-Air")
+  netbios.py      NetBIOS node-status name lookup (Windows PCs), UDP 137, reply must come from the same IP
+  ssdp.py         one UPnP M-SEARCH on the local network; friendly name + model from the device's own description
   oui.py          MAC helpers, vendor lookup from data/oui.tsv.gz, randomized-MAC detection
-  classify.py     device type scoring from data/fingerprints.json (+ user rules in the config dir)
+  classify.py     device type scoring from data/fingerprints.json (+ user rules); guess() also returns a confidence
   scan.py         run_scan(): orchestration, router merge, labels, first/last seen, sorting
   models.py       Device and ScanResult dataclasses (to_dict() feeds --json and the dashboard)
   store.py        JSON state in the config dir (WHOSONMYWIFI_HOME overrides): labels, seen times
   ai.py           optional AI guess: anthropic | openai | gemini | ollama | command
   render.py       terminal table and summary (NO_COLOR, FORCE_COLOR, WHOSONMYWIFI_NO_EMOJI)
-  report.py       WiFi Report Card SVG (privacy-safe) and the A-F grade
+  report.py       WiFi Report Card SVG, post and --story sizes (privacy-safe), and the A-F grade
+  glyphs.py       line icons shared by the report card (same paths as the dashboard's GLYPH)
+  speedtest.py    `speedtest` command: download/upload/ping against one server, local history
   web.py          ThreadingHTTPServer dashboard + JSON API
   demo.py         13 fake devices for --demo, screenshots and the promo video
   i18n.py         STRINGS (en/id), detect_lang(), T translator

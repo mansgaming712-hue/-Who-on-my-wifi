@@ -1,85 +1,75 @@
-<div align="center">
+# Who's On My WiFi
 
 **English** · [Bahasa Indonesia](README.id.md)
 
-<img src="docs/img/banner-en.png" alt="Who's On My WiFi: see every device on your own WiFi, live radar map dashboard" width="100%">
+See every device on your own WiFi: what it probably is, who made it, and whether you've seen it before.
+It runs on your computer. No account, no cloud, no root, no dependencies.
 
-[![CI](https://github.com/mansgaming712-hue/whos-on-my-wifi/actions/workflows/ci.yml/badge.svg)](https://github.com/mansgaming712-hue/whos-on-my-wifi/actions/workflows/ci.yml)
-![Python](https://img.shields.io/badge/python-3.9%2B-blue)
-![Dependencies](https://img.shields.io/badge/dependencies-0-brightgreen)
-![License](https://img.shields.io/badge/license-MIT-green)
-![Languages](https://img.shields.io/badge/UI-English%20%7C%20Bahasa%20Indonesia-orange)
-[![Good first issues](https://img.shields.io/badge/good%20first%20issues-welcome-blueviolet)](docs/GOOD_FIRST_ISSUES.md)
+[![CI](https://github.com/mansgaming712-hue/-Who-on-my-wifi/actions/workflows/ci.yml/badge.svg)](https://github.com/mansgaming712-hue/-Who-on-my-wifi/actions/workflows/ci.yml)
+![Python 3.9+](https://img.shields.io/badge/python-3.9%2B-3b4a43)
+![Zero dependencies](https://img.shields.io/badge/dependencies-0-3b4a43)
+![MIT](https://img.shields.io/badge/license-MIT-3b4a43)
 
-<br><br>
-
-<img src="docs/img/demo.gif" alt="Who's On My WiFi demo: a live radar map of the devices on a home network" width="820">
-
-</div>
+<img src="docs/img/demo.gif" alt="The dashboard's radar map: the router in the middle, devices around it, a sweep line passing over them" width="100%">
 
 ```bash
-pipx install git+https://github.com/mansgaming712-hue/whos-on-my-wifi
-wifiwho web      # live network map in your browser
+pipx install git+https://github.com/mansgaming712-hue/-Who-on-my-wifi
+wifiwho web        # live map in your browser
+wifiwho web --demo # same, with fake devices
 ```
 
-No account, no cloud, no root, no dependencies. Your network data never leaves your computer
-(unless you turn on the optional AI guess, see below).
+## What it does
 
-## ✨ What it does
+- **Live radar map** in your browser. Devices you haven't named are marked, new ones pulse.
+- **Finds the devices on the network you're on**: ping and ARP sweep, names from mDNS, NetBIOS, UPnP and DNS, vendor from the IEEE list (35,000+ makers, bundled).
+- **Says how sure it is.** Every type guess is *sure*, *likely* or *a guess*. Phones with a private random MAC are marked as such and never get a made-up vendor.
+- **Spots strangers.** Name the devices you know; anything new or unnamed stands out. It also tells you when a device is back after days away, or went offline since the last scan.
+- **Watch mode** with a desktop notification when a new device joins, and `--offline-alert` when a device you named drops off.
+- **Real per-device traffic** from a MikroTik router (read-only). Without one it says "unavailable" and shows no numbers.
+- **Speed test** with a local history you can show your ISP.
+- **WiFi Report Card**, as a 4:5 post or a 9:16 story. Counts and types only: no IPs, MACs or names.
+- **Optional AI guess** for devices the rules can't identify. Off by default.
+- **English and Bahasa Indonesia** in the terminal and the dashboard.
 
-- 🗺️ **Live radar map** in your browser: every device orbits your router, unknown ones pulse, new ones shout `🚨 NEW`.
-- 🔍 **Finds everything on your LAN**: ping + ARP sweep, vendor from the MAC address (35,000+ IEEE vendors bundled), names from mDNS and reverse DNS.
-- 🧠 **Guesses what each device is**: phone, laptop, smart TV, CCTV, printer, PS5, ESP32 smart plug... from a [community fingerprint list](src/whosonmywifi/data/fingerprints.json) you can grow with one PR.
-- 🕵️ **Spots strangers**: label the devices you know, and anything new or unlabeled stands out. Phones with "private" random MACs are recognized too.
-- 🚨 **Watch mode**: keeps scanning and pops a desktop notification when a new device joins.
-- 📊 **Real per-device bandwidth** from a **MikroTik** router (read-only API). No MikroTik? It tells you so, it never invents numbers.
-- 🏅 **WiFi Report Card**: a shareable image with your network's grade (A to F). No IPs, MACs or names on it, so it's safe to post.
-- 🤖 **Optional AI guess** for devices the rules can't name: Claude, OpenAI, Gemini, a local Ollama model, or any CLI like `claude -p` / `codex exec`. Off by default.
-- 🌏 **English and Bahasa Indonesia** everywhere, picked from your system language. Switch with `--lang` or the EN/ID toggle.
-- 🔌 **Router plugins**: MikroTik is built in, other brands are [waiting for you](docs/ROUTER_PLUGINS.md).
+<img src="docs/img/dashboard-en.png" alt="Dashboard: radar map on the left, device list on the right, demo data" width="100%">
 
-<table>
-<tr>
-<td width="62%"><img src="docs/img/dashboard-en.png" alt="Dashboard with the radar map and the device list"></td>
-<td width="38%"><img src="docs/img/report-card-en.png" alt="WiFi Report Card, grade F"></td>
-</tr>
-</table>
-
-## 🚀 Install
+## Install
 
 Python 3.9 or newer, on Linux, macOS or Windows.
 
 ```bash
-# recommended: isolated install
-pipx install git+https://github.com/mansgaming712-hue/whos-on-my-wifi
-
-# or with pip
-pip install git+https://github.com/mansgaming712-hue/whos-on-my-wifi
+pipx install git+https://github.com/mansgaming712-hue/-Who-on-my-wifi   # recommended
+pip install git+https://github.com/mansgaming712-hue/-Who-on-my-wifi    # or plain pip
 ```
 
 You get two commands that do the same thing: `whos-on-my-wifi` and the short `wifiwho`.
+Every command takes `--demo`, which shows fake devices and scans nothing.
 
-Want to try it before scanning anything? Every command takes `--demo`, which shows fake devices:
+**Docker (Linux only)**, because the container has to share the host's network to see your devices:
 
 ```bash
-wifiwho web --demo
+docker build -t wifiwho https://github.com/mansgaming712-hue/-Who-on-my-wifi.git
+docker run --rm --network host wifiwho
 ```
 
-## 🧭 Usage
+## Usage
 
 ```bash
-wifiwho                       # scan now, print a table
-wifiwho web                   # live map at http://127.0.0.1:8787
-wifiwho watch --notify        # alert me when a new device joins
-wifiwho report -o card.svg    # make the WiFi Report Card
+wifiwho                         # scan now, print a table
+wifiwho web                     # live map at http://127.0.0.1:8787
+wifiwho watch --notify          # alert me when a new device joins
+wifiwho watch --offline-alert   # ...and when a device I named drops off
+wifiwho speedtest               # test the internet speed, keep a history
+wifiwho speedtest --history     # show past results
+wifiwho report -o card.svg      # WiFi Report Card
+wifiwho report --story          # same, 1080x1920 for stories
 wifiwho known add 9c:2e:a1:5a:6b:21 "Mom's phone"
-wifiwho known list
-wifiwho scan --json           # for scripts
-wifiwho --lang id             # Bahasa Indonesia
-wifiwho update-oui            # refresh the vendor list from IEEE
+wifiwho scan --json             # for scripts
+wifiwho --lang id               # Bahasa Indonesia
+wifiwho update-oui              # refresh the vendor list from IEEE
 ```
 
-What the terminal shows:
+What the terminal shows (demo data):
 
 ```
    IP             Name                Type              Vendor                MAC                Traffic ↓/↑
@@ -88,96 +78,113 @@ What the terminal shows:
 •  192.168.88.10  Arsya's laptop      Laptop / PC       ASUS                  f0:2f:74:aa:bb:10  2.7M/511k
 ?  192.168.88.11  Ayu-MacBook-Air     Laptop / PC       Apple                 8c:85:90:33:44:11  3.8M/710k
 ✓  192.168.88.30  Living room TV      Smart TV          LG                    c8:08:e9:10:20:30  13.2M/430k
-!  192.168.88.66  -                   Phone             Private (random) MAC  de:ad:be:ef:66:66  22.8M/3.3M
+!  192.168.88.66  -                   Phone?            Private (random) MAC  de:ad:be:ef:66:66  22.8M/3.3M
 
 Found 13 device(s) in 4.2s.
 ! 1 device(s) never seen before on this network.
-? 5 device(s) you haven't labeled yet.
+↩ PS5-Kamar is back after 12 day(s) away.
+↓ 1 device(s) went offline since the last scan: Dad's laptop
+A type ending in ? is a weak guess (only one hint, like the vendor or a private MAC).
 ```
 
-`✓` known · `•` this computer · `?` not labeled yet · `!` never seen before on this network.
+`✓` named · `•` this computer · `?` not named yet · `!` never seen before on this network.
+The first scan of a network only learns what's there, so nothing is "new" until the second scan.
 
-The first scan of a network only learns what's there, so nothing is flagged as new until the second scan.
+## How accurate is it?
 
-## 📊 Bandwidth with MikroTik
+Everything it shows comes from somewhere you can check in the dashboard's detail panel.
 
-A normal computer can't see other devices' traffic on WiFi, and this tool won't pretend it can.
-If your router is a MikroTik, it can read per-device traffic straight from RouterOS:
+- **Device list:** ping sweep plus the OS's ARP table. On Linux, cached entries for devices that already left are re-checked and dropped. A device that's asleep may be missing until it wakes up.
+- **Name:** the device itself (mDNS, NetBIOS, UPnP), then local DNS, then your MikroTik's DHCP leases. The source is shown. Blank when nothing answers.
+- **Vendor:** first half of the MAC, from the IEEE list. Blank for private random MACs, which the phone makes up itself.
+- **Type:** points from the [fingerprint rules](src/whosonmywifi/data/fingerprints.json) for the name, open ports and vendor. Several hints that agree make it *sure*, one name or port hint *likely*, vendor only or a close call *a guess*. Otherwise "Unknown".
+- **Traffic:** your MikroTik router, measured over a few seconds. Without one it says "Unavailable" and never estimates.
+
+## Traffic per device (MikroTik)
+
+A computer on WiFi can't see other devices' traffic, and this tool won't pretend it can.
+If your router is a MikroTik, it reads per-device traffic straight from RouterOS:
 
 ```bash
 export WHOSONMYWIFI_ROUTER_PASSWORD='...'   # or you'll be asked
 wifiwho web --mikrotik 192.168.88.1 --router-user wifiwho
 ```
 
-It reads DHCP leases (real device names), the ARP table and live traffic (`/tool/torch`, or simple queue counters).
-It **never changes anything** on the router. The [MikroTik guide](docs/MIKROTIK.md) shows how to make a read-only user in two lines.
+It reads DHCP leases, the ARP table and live traffic (`/tool/torch`, or simple queue counters), and
+**never changes anything** on the router. The [MikroTik guide](docs/MIKROTIK.md) shows how to make a read-only user.
 
-## 🤖 Optional AI guess
+## Speed test
 
-Off by default. When you turn it on, only the devices the rules couldn't identify are sent, and only
-their vendor, hostname, open ports and the last part of the IP. **Never MAC addresses or full IPs.**
+`wifiwho speedtest` downloads and uploads for a few seconds against Cloudflare's public speed test
+(`speed.cloudflare.com`), only when you run it, and saves the result on your computer.
+`--history` shows past runs with a small chart. Use another server with the same endpoints via
+`WHOSONMYWIFI_SPEEDTEST_URL`. If a run fails, it says so and saves nothing.
 
-| Provider | Turn it on | Needs |
-|---|---|---|
-| Claude | `--ai anthropic` | `pip install "whos-on-my-wifi[anthropic]"`, `ANTHROPIC_API_KEY` |
-| OpenAI | `--ai openai` | `pip install "whos-on-my-wifi[openai]"`, `OPENAI_API_KEY` |
-| Gemini | `--ai gemini` | `pip install "whos-on-my-wifi[gemini]"`, `GEMINI_API_KEY` |
-| Ollama (local, free) | `--ai ollama` | Ollama running, default model `llama3.2` |
-| Any CLI | `--ai command` | `WHOSONMYWIFI_AI_CMD="claude -p"` or `"codex exec"` |
+## WiFi Report Card
+
+<p align="center"><img src="docs/img/report-card-en.png" alt="WiFi Report Card with a grade, device counts and types, demo data" width="360"></p>
+
+A grade from A to F: it drops for every device that is still unnamed, and twice as fast for new ones. It has counts and device
+types only, so it's safe to post. `wifiwho report --story` makes a 9:16 version.
+
+## Optional AI guess
+
+Off by default. When on, only the devices the rules couldn't identify are sent, with their vendor,
+hostname, open ports and the last part of the IP. **Never MAC addresses or full IPs.** An AI answer is
+always marked *a guess*.
+
+- **Claude:** `--ai anthropic`, needs `pip install "whos-on-my-wifi[anthropic]"` and `ANTHROPIC_API_KEY`
+- **OpenAI:** `--ai openai`, needs `pip install "whos-on-my-wifi[openai]"` and `OPENAI_API_KEY`
+- **Gemini:** `--ai gemini`, needs `pip install "whos-on-my-wifi[gemini]"` and `GEMINI_API_KEY`
+- **Ollama (local):** `--ai ollama`, needs Ollama running (default model `llama3.2`)
+- **Any CLI:** `--ai command` with `WHOSONMYWIFI_AI_CMD="claude -p"` or `"codex exec"`
 
 Set it once with `WHOSONMYWIFI_AI=ollama`. Pick a model with `--ai-model` or `WHOSONMYWIFI_AI_MODEL`.
 
-## ⚖️ Ethics and legal note
+## Ethics and legal note
 
-**Only scan networks you own or are allowed to manage.** That's the whole point of this tool: knowing
-what's on *your* WiFi.
+**Only scan networks you own or are allowed to manage.**
 
-- It only ever scans the network your computer is on right now, and only private home ranges
+- It only scans the network your computer is on right now, and only private ranges
   (10.x, 172.16-31.x, 192.168.x, 100.64.x). There's no option to scan anything else, on purpose.
-  Very large networks are cut down to the /24 around you.
+  Large networks are cut down to the /24 around you.
 - It does **not** attack, deauth, kick, block or slow down devices, guess passwords, or intercept
-  anyone's traffic. It sends ordinary pings, one empty UDP packet per address, and a quick check of
-  a few common ports.
+  traffic. It sends ordinary pings, one empty UDP packet per address, a check of a few common ports,
+  and the standard name queries (mDNS, NetBIOS, one UPnP discovery message).
 - Router support is **read-only**.
 - Scanning a network that isn't yours (an office, a café, a campus, the neighbour's WiFi) may break
-  its rules or the law where you live. If you're not sure, ask whoever runs it first.
-- Found someone on your WiFi who shouldn't be there? Change your WiFi password in your router's settings.
+  its rules or the law where you live. If you're not sure, ask whoever runs it.
+- Found someone on your WiFi who shouldn't be there? Change the WiFi password in your router's settings.
 
-## 🔒 Privacy
+## Privacy
 
-- Everything stays on your computer. Labels and "first seen" times live in a small JSON file in
-  your config folder (`~/.config/whos-on-my-wifi` on Linux; override with `WHOSONMYWIFI_HOME`).
-- The web dashboard listens on `127.0.0.1` only, checks the `Host` header and needs a per-run token for changes.
-- The Report Card contains counts and device types only.
+- Everything stays on your computer. Labels and "first seen" times live in a small JSON file in your
+  config folder (`~/.config/whos-on-my-wifi` on Linux; override with `WHOSONMYWIFI_HOME`).
+- The dashboard listens on `127.0.0.1` only, checks the `Host` header and needs a per-run token for changes.
+- The only outside connections are the speed test and the optional AI guess, and only when you ask for them.
 
-## 🛠️ How it works
+## How it works
 
-1. Finds your IP, subnet and gateway from the OS.
-2. Pings every address and sends one empty UDP packet to make the OS fill its ARP table.
-3. Reads the ARP table: that's the device list (IP + MAC).
-4. Looks up the vendor from the first half of the MAC, the name via mDNS / reverse DNS, and checks a few ports.
-5. Scores each device against the [fingerprint rules](src/whosonmywifi/data/fingerprints.json). Highest score wins.
-6. Optionally merges data from your router plugin and asks an AI about the leftovers.
+1. Reads your IP, subnet and gateway from the OS.
+2. Pings every address and sends one empty UDP packet so the OS fills its ARP table, then re-checks stale entries.
+3. Sends one UPnP discovery message and asks each device for its name (mDNS, NetBIOS), then local DNS.
+4. Looks up the vendor from the MAC and checks a few common ports.
+5. Scores each device against the fingerprint rules and records how sure the result is.
+6. Optionally merges data from your router and asks an AI about the leftovers.
 
-Standard library only. Zero runtime dependencies.
+Python standard library only.
 
-## 🤝 Contributing
+## Contributing
 
-This project is built to be easy to contribute to, even for a first PR:
+Small, real contributions are welcome:
 
-- 📱 **Add a device fingerprint** (one line of JSON): see [CONTRIBUTING.md](CONTRIBUTING.md#add-a-device-fingerprint)
-- 🔌 **Add a router plugin** (OpenWrt, TP-Link, ZTE/Huawei ONT...): see [docs/ROUTER_PLUGINS.md](docs/ROUTER_PLUGINS.md)
-- 🌏 **Add a language**: see [CONTRIBUTING.md](CONTRIBUTING.md#add-a-language)
-- 🧩 **Pick a good first issue**: [docs/GOOD_FIRST_ISSUES.md](docs/GOOD_FIRST_ISSUES.md)
+- **Add a device fingerprint** (one line of JSON): [CONTRIBUTING.md](CONTRIBUTING.md#add-a-device-fingerprint)
+- **Add a router plugin** (OpenWrt, TP-Link, ZTE/Huawei ONT): [docs/ROUTER_PLUGINS.md](docs/ROUTER_PLUGINS.md)
+- **Add a language**: [CONTRIBUTING.md](CONTRIBUTING.md#add-a-language)
+- **Pick a starter issue**: [docs/GOOD_FIRST_ISSUES.md](docs/GOOD_FIRST_ISSUES.md)
 
-Using an AI coding agent? [AGENTS.md](AGENTS.md) and [CLAUDE.md](CLAUDE.md) explain the layout and the rules.
+Using an AI coding agent? [AGENTS.md](AGENTS.md) explains the layout and the rules.
 
-## 📄 License
+## License
 
 [MIT](LICENSE). The promo video in `promo/` uses [Remotion](https://remotion.dev), which has its own license; see [promo/README.md](promo/README.md).
-
-<div align="center">
-
-If this found a stranger on your WiFi, give it a ⭐ and share your Report Card with **#WhosOnMyWiFi**
-
-</div>

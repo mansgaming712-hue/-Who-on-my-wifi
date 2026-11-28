@@ -3,94 +3,124 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
 <title>Who's On My WiFi</title>
 <style>
+  /* One direction: a radar instrument screen. Near-black, hairlines, one phosphor accent, amber and red for status only. */
   :root {
-    --bg: #070b18; --panel: rgba(255,255,255,0.05); --border: rgba(255,255,255,0.09);
-    --text: #e2e8f0; --muted: #94a3b8; --accent: #818cf8; --accent2: #22d3ee;
-    --ok: #22c55e; --warn: #facc15; --bad: #f87171;
+    --bg: #0a0c0b; --surface: #0f1311; --raise: #141a17; --line: #1e2622; --line-2: #2b3530;
+    --text: #e4e9e6; --muted: #8b9690; --faint: #5d6862;
+    --accent: #5fd99a; --accent-ink: #06130c; --warn: #e9b44c; --alert: #ff6a5c;
+    --sans: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+    --r: 8px;
   }
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; }
-  body {
-    background: radial-gradient(1200px 800px at 20% -10%, #1e1b4b 0%, transparent 60%),
-                radial-gradient(900px 700px at 110% 110%, #083344 0%, transparent 60%), var(--bg);
-    color: var(--text); font: 15px/1.45 Inter, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-    display: flex; flex-direction: column;
-  }
-  header { display: flex; align-items: center; gap: 16px; padding: 16px 24px; flex-wrap: wrap; }
-  .logo { font-size: 26px; }
-  h1 { font-size: 20px; margin: 0; letter-spacing: .2px; }
-  .tag { color: var(--muted); font-size: 13px; }
+  body { background: var(--bg); color: var(--text); font: 14px/1.45 var(--sans); display: flex; flex-direction: column; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  header { display: flex; align-items: center; gap: 12px; padding: 14px 20px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .brand svg { flex: none; }
+  h1 { font-size: 15px; font-weight: 600; margin: 0; letter-spacing: .1px; }
+  .tag { color: var(--muted); font-size: 12.5px; }
   .spacer { flex: 1; }
+  #scanstate { font: 12px var(--mono); color: var(--muted); }
+  #scanstate.busy { color: var(--accent); }
   button, .btn {
-    background: var(--panel); color: var(--text); border: 1px solid var(--border); border-radius: 10px;
-    padding: 8px 14px; font: inherit; cursor: pointer; text-decoration: none; display: inline-flex; gap: 6px; align-items: center;
+    height: 36px; padding: 0 12px; border-radius: var(--r); border: 1px solid var(--line-2); background: var(--surface);
+    color: var(--text); font: 500 13px var(--sans); cursor: pointer; text-decoration: none;
+    display: inline-flex; align-items: center; gap: 7px; white-space: nowrap;
   }
-  button:hover, .btn:hover { border-color: var(--accent); }
-  button.primary { background: linear-gradient(135deg, #6366f1, #06b6d4); border: 0; font-weight: 600; }
-  .seg { display: inline-flex; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
-  .seg button { border: 0; border-radius: 0; background: transparent; padding: 8px 12px; }
-  .seg button.on { background: var(--accent); color: #0b1020; font-weight: 700; }
-  main { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) 420px; gap: 16px; padding: 0 24px 20px; min-height: 0; }
-  @media (max-width: 1000px) { main { grid-template-columns: 1fr; } #mapwrap { height: 60vh; } }
-  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 18px; backdrop-filter: blur(8px); }
-  #mapwrap { position: relative; overflow: hidden; min-height: 420px; }
-  canvas { width: 100%; height: 100%; display: block; }
-  #stats { position: absolute; left: 16px; top: 14px; display: flex; gap: 10px; flex-wrap: wrap; }
-  .chip { background: rgba(0,0,0,.35); border: 1px solid var(--border); border-radius: 999px; padding: 6px 12px; font-size: 13px; }
-  .chip b { font-size: 15px; }
-  #bwnote { position: absolute; left: 16px; bottom: 12px; right: 16px; color: var(--muted); font-size: 12px; }
-  #tip { position: absolute; pointer-events: none; background: rgba(7,11,24,.92); border: 1px solid var(--border);
-         border-radius: 10px; padding: 8px 10px; font-size: 12px; display: none; max-width: 260px; }
-  aside { display: flex; flex-direction: column; min-height: 0; }
-  aside .head { padding: 14px 16px 8px; display: flex; align-items: center; gap: 8px; }
-  aside .head h2 { font-size: 15px; margin: 0; }
-  #filter { flex: 1; background: rgba(0,0,0,.25); border: 1px solid var(--border); color: var(--text); border-radius: 8px; padding: 6px 10px; font: inherit; }
-  #list { overflow: auto; padding: 0 8px 8px; flex: 1; }
-  .dev { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 10px; border-radius: 12px; cursor: pointer; }
-  .dev:hover, .dev.sel { background: rgba(129,140,248,.12); }
-  .dev .ic { font-size: 24px; text-align: center; }
-  .dev .nm { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .dev .sub { color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .badge { font-size: 11px; padding: 2px 8px; border-radius: 999px; font-weight: 700; white-space: nowrap; }
-  .b-new { background: var(--bad); color: #1b0606; animation: blink 1.2s infinite; }
-  .b-unknown { background: var(--warn); color: #1b1400; }
-  .b-known { background: rgba(34,197,94,.18); color: var(--ok); }
-  .b-self { background: rgba(34,211,238,.18); color: var(--accent2); }
-  @keyframes blink { 50% { opacity: .55; } }
-  #detail { border-top: 1px solid var(--border); padding: 12px 16px; display: none; max-height: 45%; overflow: auto; }
-  #detail .row { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; padding: 2px 0; }
-  #detail .row span:first-child { color: var(--muted); }
-  #detail form { display: flex; gap: 8px; margin-top: 10px; }
-  #detail input { flex: 1; background: rgba(0,0,0,.25); border: 1px solid var(--border); color: var(--text); border-radius: 8px; padding: 7px 10px; font: inherit; }
-  footer { color: var(--muted); font-size: 12px; padding: 0 24px 14px; display: flex; gap: 16px; flex-wrap: wrap; }
+  button:hover, .btn:hover { border-color: var(--faint); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
+  button.primary:hover { filter: brightness(1.06); }
+  .seg { display: inline-flex; border: 1px solid var(--line-2); border-radius: var(--r); overflow: hidden; height: 36px; }
+  .seg button { border: 0; border-radius: 0; height: 34px; background: transparent; color: var(--muted); font: 600 12px var(--mono); padding: 0 11px; }
+  .seg button.on { background: var(--raise); color: var(--text); }
+
+  main { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) 380px; min-height: 0; }
+  #mapwrap { display: flex; flex-direction: column; min-height: 460px; border-right: 1px solid var(--line); }
+  #readout { display: flex; gap: 18px; flex-wrap: wrap; align-items: center; padding: 12px 20px; font: 12px var(--mono); color: var(--muted); }
+  #readout b { color: var(--text); font-weight: 600; margin-right: 5px; }
+  #readout .w b { color: var(--warn); } #readout .a b { color: var(--alert); }
+  .demo { border: 1px solid var(--line-2); border-radius: 4px; padding: 1px 6px; color: var(--muted); letter-spacing: .4px; text-transform: uppercase; font-size: 10.5px; }
+  #stage { position: relative; flex: 1; min-height: 0; }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  #bwnote { padding: 10px 20px 14px; color: var(--faint); font-size: 12px; }
+  #tip { position: absolute; pointer-events: none; background: var(--raise); border: 1px solid var(--line-2); border-radius: 6px;
+         padding: 8px 10px; font-size: 12px; display: none; max-width: 240px; z-index: 2; }
+  #tip .m { font: 11.5px var(--mono); color: var(--muted); }
+
+  aside { display: flex; flex-direction: column; min-height: 0; background: var(--surface); }
+  aside .head { padding: 12px 14px; display: flex; align-items: center; gap: 10px; border-bottom: 1px solid var(--line); }
+  aside .head h2 { font-size: 12px; font-weight: 600; margin: 0; color: var(--muted); text-transform: uppercase; letter-spacing: .6px; }
+  #filter { flex: 1; min-width: 0; height: 34px; background: var(--bg); border: 1px solid var(--line-2); color: var(--text); border-radius: var(--r); padding: 0 10px; font: 13px var(--sans); }
+  #list { overflow: auto; flex: 1; }
+  .dev { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 10px 14px;
+         border-bottom: 1px solid var(--line); cursor: pointer; border-left: 2px solid transparent; min-height: 52px; }
+  .dev:hover { background: var(--raise); }
+  .dev.sel { background: var(--raise); border-left-color: var(--accent); }
+  .dev svg { color: var(--muted); }
+  .nm { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sub { color: var(--muted); font: 11.5px var(--mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 1px; }
+  .st { font: 11px var(--mono); white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; color: var(--muted); }
+  .st::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+  .st.known { color: var(--accent); } .st.unknown { color: var(--warn); } .st.new { color: var(--alert); } .st.self { color: var(--text); }
+  .empty { padding: 18px 14px; color: var(--muted); }
+  #detail { border-top: 1px solid var(--line-2); padding: 14px; display: none; max-height: 50%; overflow: auto; background: var(--bg); }
+  #detail .title { display: flex; align-items: center; gap: 10px; font-size: 15px; font-weight: 600; margin-bottom: 10px; }
+  #detail dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 14px; margin: 0; font-size: 12.5px; }
+  #detail dt { color: var(--muted); }
+  #detail dd { margin: 0; text-align: right; font-family: var(--mono); font-size: 12px; overflow-wrap: anywhere; }
+  #detail form { display: flex; gap: 8px; margin-top: 12px; }
+  #detail input { flex: 1; min-width: 0; height: 36px; background: var(--surface); border: 1px solid var(--line-2); color: var(--text); border-radius: var(--r); padding: 0 10px; font: inherit; }
+
+  footer { color: var(--faint); font-size: 12px; padding: 10px 20px; display: flex; gap: 16px; flex-wrap: wrap; border-top: 1px solid var(--line); }
   footer a { color: var(--muted); }
-  #err { color: var(--bad); }
+  #err { color: var(--alert); }
+
+  @media (max-width: 900px) {
+    html, body { height: auto; min-height: 100%; }
+    main { display: block; flex: none; }
+    #mapwrap { border-right: 0; border-bottom: 1px solid var(--line); min-height: 0; }
+    #stage { flex: none; height: min(100vw, 76vh); min-height: 320px; }
+    #list { overflow: visible; }
+    #detail { max-height: none; }
+    header { padding: 12px 14px; gap: 8px; }
+    #readout, #bwnote { padding-left: 14px; padding-right: 14px; }
+    .tag, #scanstate { display: none; }
+    header .spacer { flex-basis: 100%; height: 0; }
+  }
 </style>
 </head>
 <body>
 <header>
-  <span class="logo">📡</span>
-  <div>
-    <h1>Who's On My WiFi</h1>
-    <div class="tag" data-t="tagline"></div>
+  <div class="brand">
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#5fd99a" stroke-width="1.6" aria-hidden="true">
+      <circle cx="12" cy="12" r="9.5" opacity=".45"/><circle cx="12" cy="12" r="5.5" opacity=".7"/><path d="M12 12 19 5.5"/><circle cx="12" cy="12" r="1.3" fill="#5fd99a" stroke="none"/>
+    </svg>
+    <div>
+      <h1>Who's On My WiFi</h1>
+      <div class="tag" data-t="tagline"></div>
+    </div>
   </div>
   <div class="spacer"></div>
-  <span id="scanstate" class="tag"></span>
-  <button class="primary" id="rescan">⟳ <span data-t="w_rescan"></span></button>
-  <a class="btn" id="report" target="_blank" rel="noopener">🏅 <span data-t="w_report"></span></a>
-  <div class="seg" id="langseg"><button data-lang="en">EN</button><button data-lang="id">ID</button></div>
+  <span id="scanstate" aria-live="polite"></span>
+  <button class="primary" id="rescan"><span data-t="w_rescan"></span></button>
+  <a class="btn" id="report" target="_blank" rel="noopener"><span data-t="w_report"></span></a>
+  <a class="btn" id="story" target="_blank" rel="noopener"><span data-t="w_story"></span></a>
+  <div class="seg" id="langseg" role="group" aria-label="Language"><button data-lang="en">EN</button><button data-lang="id">ID</button></div>
 </header>
 <main>
-  <section class="card" id="mapwrap">
-    <canvas id="map"></canvas>
-    <div id="stats"></div>
+  <section id="mapwrap">
+    <div id="readout"></div>
+    <div id="stage"><canvas id="map" aria-label="Network map"></canvas><div id="tip"></div></div>
     <div id="bwnote"></div>
-    <div id="tip"></div>
   </section>
-  <aside class="card">
-    <div class="head"><h2 data-t="w_devices"></h2><input id="filter" autocomplete="off"></div>
+  <aside>
+    <div class="head"><h2 data-t="w_devices"></h2><input id="filter" autocomplete="off" aria-label="Filter"></div>
     <div id="list"></div>
     <div id="detail"></div>
   </aside>
@@ -99,27 +129,61 @@
   <span id="err"></span>
   <span data-t="ethics"></span>
   <span class="spacer"></span>
-  <a href="https://github.com/mansgaming712-hue/whos-on-my-wifi" target="_blank" rel="noopener">GitHub</a>
+  <a href="https://github.com/mansgaming712-hue/-Who-on-my-wifi" target="_blank" rel="noopener">GitHub</a>
   <span id="ver"></span>
 </footer>
 <script>
 "use strict";
 const TOKEN = "__TOKEN__";
 const WEB = {
-  en: { w_rescan: "Scan again", w_report: "Report card", w_devices: "Devices", w_filter: "Search name, IP, vendor…",
-        w_scanning: "Scanning…", w_last: "Last scan {s}s ago", w_total: "devices", w_unknown: "who's this?", w_new: "new",
+  en: { w_rescan: "Scan again", w_report: "Report card", w_devices: "Devices", w_filter: "Search name, IP, vendor",
+        w_scanning: "scanning…", w_last: "last scan {s}s ago", w_total: "devices", w_unknown: "who's this?", w_new: "new",
         w_label: "Name this device", w_save: "Save", w_vendor: "Vendor", w_mac: "MAC", w_ports: "Open ports",
         w_seen: "First seen", w_reason: "Why this type", w_ai: "AI guess", w_traffic: "Traffic now",
-        w_demo: "DEMO: fake devices", w_none: "-", w_nodata: "Waiting for the first scan…", w_private: "private MAC" },
-  id: { w_rescan: "Scan ulang", w_report: "Rapor WiFi", w_devices: "Perangkat", w_filter: "Cari nama, IP, merek…",
-        w_scanning: "Lagi scan…", w_last: "Scan terakhir {s} detik lalu", w_total: "perangkat", w_unknown: "siapa nih?", w_new: "baru",
+        w_demo: "Demo data", w_none: "-", w_nodata: "Waiting for the first scan…", w_private: "private MAC",
+        w_story: "Story", w_back: "Back again", w_days: "after {d} days away", w_model: "Model" },
+  id: { w_rescan: "Scan ulang", w_report: "Rapor WiFi", w_devices: "Perangkat", w_filter: "Cari nama, IP, merek",
+        w_scanning: "lagi scan…", w_last: "scan terakhir {s} detik lalu", w_total: "perangkat", w_unknown: "siapa nih?", w_new: "baru",
         w_label: "Kasih nama perangkat ini", w_save: "Simpan", w_vendor: "Merek", w_mac: "MAC", w_ports: "Port terbuka",
         w_seen: "Pertama kelihatan", w_reason: "Kenapa jenis ini", w_ai: "Tebakan AI", w_traffic: "Pemakaian sekarang",
-        w_demo: "DEMO: perangkat palsu", w_none: "-", w_nodata: "Nunggu scan pertama…", w_private: "MAC acak" },
+        w_demo: "Data demo", w_none: "-", w_nodata: "Nunggu scan pertama…", w_private: "MAC acak",
+        w_story: "Story", w_back: "Muncul lagi", w_days: "setelah {d} hari menghilang", w_model: "Model" },
 };
+const C = { bg: "#0a0c0b", surface: "#0f1311", text: "#e4e9e6", muted: "#8b9690", faint: "#5d6862",
+            accent: [95, 217, 154], warn: [233, 180, 76], alert: [255, 106, 92], white: [228, 233, 230] };
+const rgba = (c, a) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
+const css = getComputedStyle(document.documentElement);
+const MONO = css.getPropertyValue("--mono"), SANS = css.getPropertyValue("--sans");
+const SOURCES = { mdns: "mDNS", netbios: "NetBIOS", upnp: "UPnP", dns: "DNS" };
+
+// ---- line glyphs (24x24, stroked), shared by the map, the list and the detail panel ----
+const rr = (x, y, w, h, r) => `M${x + r} ${y}h${w - 2 * r}a${r} ${r} 0 0 1 ${r} ${r}v${h - 2 * r}a${r} ${r} 0 0 1 -${r} ${r}h-${w - 2 * r}a${r} ${r} 0 0 1 -${r} -${r}v-${h - 2 * r}a${r} ${r} 0 0 1 ${r} -${r}z`;
+const ci = (x, y, r) => `M${x - r} ${y}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 -${2 * r} 0z`;
+const GLYPH = {
+  router: rr(3, 13, 18, 7, 2) + "M7 16.5h.01M10 16.5h.01M8 13 6 5M16 13l2-8",
+  ap: ci(12, 18, 1) + "M8.5 14.5a5 5 0 0 1 7 0M5.5 11.5a9 9 0 0 1 13 0M2.5 8.5a13 13 0 0 1 19 0",
+  phone: rr(7, 2.5, 10, 19, 2) + "M11 18.5h2",
+  tablet: rr(4.5, 3, 15, 18, 2) + "M11 18h2",
+  computer: rr(4, 5, 16, 11, 1.5) + "M2 19.5h20",
+  tv: rr(2.5, 4.5, 19, 12.5, 1.5) + "M8 21h8M12 17v4",
+  media: rr(3.5, 7, 17, 10, 2) + "M10.5 9.8v4.4l3.8-2.2z",
+  speaker: rr(6.5, 2.5, 11, 19, 2.5) + ci(12, 14.5, 3) + ci(12, 7, 1),
+  iot: ci(12, 9.5, 5.5) + "M9.5 18h5M10.3 21h3.4M10 14.5v3.5M14 14.5v3.5",
+  camera: rr(2.5, 7.5, 14, 10, 2) + "M16.5 11 21.5 8.5v8l-5-2.5" + ci(9.5, 12.5, 2.3),
+  printer: "M6.5 9V3h11v6" + rr(2.5, 9, 19, 8, 1.5) + "M6.5 14h11v7h-11z",
+  console: rr(2.5, 7.5, 19, 10, 5) + "M6.5 12.5h4M8.5 10.5v4M15.5 11.5h.01M17.5 13.5h.01",
+  nas: rr(4.5, 3, 15, 8, 1.5) + rr(4.5, 13, 15, 8, 1.5) + "M8 7h.01M8 17h.01M12 7h4M12 17h4",
+  unknown: ci(12, 12, 9) + "M9.6 9.4a2.5 2.5 0 1 1 3.4 2.4c-.6.3-1 .8-1 1.5v.7M12 17h.01",
+};
+const PATHS = {};
+const pathOf = tp => PATHS[tp] || (PATHS[tp] = new Path2D(GLYPH[tp] || GLYPH.unknown));
+const svgGlyph = (tp, size = 20) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${GLYPH[tp] || GLYPH.unknown}"/></svg>`;
+
 let S = null, lang = "en", selected = null, filterText = "";
-const nodes = new Map();   // ip -> visual node state
+const nodes = new Map();   // ip -> node {d, i, angle, ring, x, y, r, label, packets}
+let gw = null, layoutKey = "";
 const canvas = document.getElementById("map"), ctx = canvas.getContext("2d");
+const reduceMotion = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 function pickLang(forced) {
   try { const saved = localStorage.getItem("womw-lang"); if (saved) return saved; } catch (e) {}
@@ -140,16 +204,19 @@ function status(d) {
   if (d.label || d.is_gateway) return "known";
   return "unknown";
 }
-function rate(bps) { if (bps == null) return ""; return bps >= 1e6 ? (bps/1e6).toFixed(1)+" Mbps" : (bps/1e3).toFixed(0)+" kbps"; }
+function statusText(st) { return st === "self" ? t("you") : st === "new" ? t("status_new") : st === "known" ? t("status_known") : t("status_unknown"); }
+function rate(bps) { if (bps == null) return ""; return bps >= 1e6 ? (bps / 1e6).toFixed(1) + " Mbps" : (bps / 1e3).toFixed(0) + " kbps"; }
 function nameOf(d) { return d.label || d.hostname || (d.ai_guess ? "~" + d.ai_guess : "") || (d.is_gateway ? t("router") : typeLabel(d.device_type)); }
+function colorOf(st) { return st === "new" ? C.alert : st === "unknown" ? C.warn : st === "self" ? C.white : C.accent; }
 
 function applyLang() {
   document.documentElement.lang = lang;
   document.querySelectorAll("[data-t]").forEach(el => el.textContent = t(el.dataset.t));
   document.getElementById("filter").placeholder = t("w_filter");
-  document.querySelectorAll("#langseg button").forEach(b => b.classList.toggle("on", b.dataset.lang === lang));
+  document.querySelectorAll("#langseg button").forEach(b => { b.classList.toggle("on", b.dataset.lang === lang); b.setAttribute("aria-pressed", b.dataset.lang === lang); });
   document.getElementById("report").href = "/api/report.svg?lang=" + lang;
-  render();
+  document.getElementById("story").href = "/api/report.svg?story=1&lang=" + lang;
+  layoutKey = ""; render();
 }
 
 async function load() {
@@ -165,7 +232,6 @@ async function post(path, body) {
   const r = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json", "X-Token": TOKEN }, body: JSON.stringify(body || {}) });
   return r.json();
 }
-
 function devices() { return S && S.result ? S.result.devices : []; }
 
 function render() {
@@ -174,29 +240,39 @@ function render() {
   document.getElementById("ver").textContent = "v" + S.version;
   document.getElementById("err").textContent = S.error || "";
   const ago = res ? Math.max(0, Math.round(S.now - res.started_at)) : 0;
-  document.getElementById("scanstate").textContent = S.scanning ? t("w_scanning") : (res ? t("w_last", { s: ago }) : "");
-  if (!res) { list.innerHTML = `<div class="dev"><div></div><div class="sub">${esc(t("w_nodata"))}</div></div>`; return; }
+  const state = document.getElementById("scanstate");
+  state.textContent = S.scanning ? t("w_scanning") : (res ? t("w_last", { s: ago }) : "");
+  state.classList.toggle("busy", !!S.scanning);
+  if (!res) {
+    list.innerHTML = `<div class="empty">${esc(t("w_nodata"))}</div>`;
+    document.getElementById("readout").innerHTML = "";
+    return;
+  }
   const devs = res.devices;
   const unk = devs.filter(d => status(d) === "unknown").length, nw = devs.filter(d => d.is_new).length;
-  document.getElementById("stats").innerHTML =
-    (res.demo ? `<span class="chip">🎭 ${esc(t("w_demo"))}</span>` : "") +
-    `<span class="chip"><b>${devs.length}</b> ${esc(t("w_total"))}</span>` +
-    `<span class="chip" style="color:var(--warn)"><b>${unk}</b> ${esc(t("w_unknown"))}</span>` +
-    (nw ? `<span class="chip" style="color:var(--bad)"><b>${nw}</b> ${esc(t("w_new"))}</span>` : "") +
-    `<span class="chip">🌐 ${esc(res.network)}</span>`;
+  document.getElementById("readout").innerHTML =
+    `<span><b>${devs.length}</b>${esc(t("w_total"))}</span>` +
+    `<span class="w"><b>${unk}</b>${esc(t("w_unknown"))}</span>` +
+    (nw ? `<span class="a"><b>${nw}</b>${esc(t("w_new"))}</span>` : "") +
+    `<span>${esc(res.network)}</span>` +
+    (res.demo ? `<span class="demo">${esc(t("w_demo"))}</span>` : "");
   document.getElementById("bwnote").textContent = res.bandwidth_source
     ? t("bw_mikrotik", { source: res.bandwidth_source, secs: res.bandwidth_seconds }) : t("bw_unavailable");
   const f = filterText.toLowerCase();
-  list.innerHTML = devs.filter(d => !f || [nameOf(d), d.ip, d.vendor, d.mac, typeLabel(d.device_type)].join(" ").toLowerCase().includes(f)).map(d => {
+  const shown = devs.filter(d => !f || [nameOf(d), d.ip, d.vendor, d.mac, typeLabel(d.device_type)].join(" ").toLowerCase().includes(f));
+  list.innerHTML = shown.map(d => {
     const st = status(d);
-    const badge = st === "self" ? t("you") : st === "new" ? t("status_new") : st === "known" ? t("status_known") : t("status_unknown");
     const bw = d.rx_bps != null ? ` · ↓${rate(d.rx_bps)}` : "";
-    return `<div class="dev ${selected === d.ip ? "sel" : ""}" data-ip="${esc(d.ip)}">
-      <div class="ic">${S.icons[d.device_type] || "❓"}</div>
-      <div><div class="nm">${esc(nameOf(d))}</div><div class="sub">${esc(d.ip)} · ${esc(typeLabel(d.device_type))} · ${esc(d.vendor || (d.randomized_mac ? t("w_private") : "?"))}${esc(bw)}</div></div>
-      <span class="badge b-${st}">${esc(badge)}</span></div>`;
-  }).join("");
-  list.querySelectorAll(".dev[data-ip]").forEach(el => el.onclick = () => select(el.dataset.ip));
+    const vendor = d.vendor || (d.randomized_mac ? t("w_private") : "");
+    return `<div class="dev ${selected === d.ip ? "sel" : ""}" data-ip="${esc(d.ip)}" tabindex="0" role="button">
+      ${svgGlyph(d.device_type)}
+      <div><div class="nm">${esc(nameOf(d))}</div><div class="sub">${esc(d.ip)}${vendor ? " · " + esc(vendor) : ""}${esc(bw)}</div></div>
+      <span class="st ${st}">${esc(statusText(st))}</span></div>`;
+  }).join("") || `<div class="empty">-</div>`;
+  list.querySelectorAll(".dev[data-ip]").forEach(el => {
+    el.onclick = () => select(el.dataset.ip);
+    el.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); select(el.dataset.ip); } };
+  });
   renderDetail();
 }
 
@@ -204,120 +280,222 @@ function renderDetail() {
   const box = document.getElementById("detail"), d = devices().find(x => x.ip === selected);
   if (!d) { box.style.display = "none"; return; }
   box.style.display = "block";
-  const row = (k, v) => v ? `<div class="row"><span>${esc(t(k))}</span><span>${esc(v)}</span></div>` : "";
+  const row = (k, v) => v ? `<dt>${esc(t(k))}</dt><dd>${esc(v)}</dd>` : "";
   const seen = d.first_seen ? new Date(d.first_seen * 1000).toLocaleString(lang === "id" ? "id-ID" : undefined) : "";
   const bw = d.rx_bps != null ? `↓ ${rate(d.rx_bps)}  ↑ ${rate(d.tx_bps)}` : "";
-  box.innerHTML = `<div class="nm" style="font-size:16px;margin-bottom:6px">${S.icons[d.device_type] || ""} ${esc(nameOf(d))}</div>` +
+  const type = typeLabel(d.device_type) + (d.type_confidence ? " · " + t("conf_" + d.type_confidence) : "");
+  const src = d.name_source ? (SOURCES[d.name_source] || t(d.name_source)) : "";
+  box.innerHTML = `<div class="title">${svgGlyph(d.device_type, 20)}<span>${esc(nameOf(d))}</span></div><dl>` +
     row("col_ip", d.ip) + row("w_mac", d.mac + (d.randomized_mac ? " (" + t("w_private") + ")" : "")) + row("w_vendor", d.vendor) +
-    row("col_type", typeLabel(d.device_type)) + row("w_reason", d.type_reason) + row("w_ai", d.ai_guess) +
+    row("w_model", d.model) + row("name_from", src) +
+    row("col_type", type) + row("w_reason", d.type_reason) + row("w_ai", d.ai_guess) +
     row("w_ports", (d.open_ports || []).join(", ")) + row("w_traffic", bw) + row("w_seen", seen) +
-    (d.mac && !S.result.demo ? `<form id="lf"><input id="lname" maxlength="60" placeholder="${esc(t("w_label"))}" value="${esc(d.label)}"><button>${esc(t("w_save"))}</button></form>` : "");
+    row("w_back", d.back_after_days ? t("w_days").replace("{d}", d.back_after_days) : "") + `</dl>` +
+    (d.mac && !S.result.demo ? `<form id="lf"><input id="lname" maxlength="60" aria-label="${esc(t("w_label"))}" placeholder="${esc(t("w_label"))}" value="${esc(d.label)}"><button>${esc(t("w_save"))}</button></form>` : "");
   const lf = document.getElementById("lf");
   if (lf) lf.onsubmit = async (e) => { e.preventDefault(); await post("/api/known", { mac: d.mac, name: document.getElementById("lname").value }); load(); };
 }
 function select(ip) { selected = selected === ip ? null : ip; render(); }
 
-// ---- animated network map -------------------------------------------
+// ---- radar ---------------------------------------------------------------
+const ORDER = ["computer", "phone", "tablet", "tv", "media", "speaker", "console", "iot", "camera", "printer", "nas", "ap", "router", "unknown"];
 function syncNodes() {
   const devs = devices(), seen = new Set();
-  const others = devs.filter(d => !d.is_gateway);
-  const order = ["computer","phone","tablet","tv","media","speaker","console","iot","camera","printer","nas","ap","unknown"];
-  others.sort((a, b) => order.indexOf(a.device_type) - order.indexOf(b.device_type));
+  gw = devs.find(d => d.is_gateway) || null;
+  const others = devs.filter(d => !d.is_gateway)
+    .sort((a, b) => ORDER.indexOf(a.device_type) - ORDER.indexOf(b.device_type) || a.ip.localeCompare(b.ip, undefined, { numeric: true }));
   others.forEach((d, i) => {
     seen.add(d.ip);
-    const angle = (i / Math.max(1, others.length)) * Math.PI * 2 - Math.PI / 2;
     let n = nodes.get(d.ip);
-    if (!n) { n = { born: performance.now(), x: 0, y: 0, packets: [] }; nodes.set(d.ip, n); }
-    n.d = d; n.angle = angle; n.ring = i % 2 ? 0.92 : 0.78;
+    if (!n) { n = { born: performance.now(), packets: [] }; nodes.set(d.ip, n); }
+    n.d = d; n.i = i;
   });
-  const gw = devs.find(d => d.is_gateway);
   for (const ip of [...nodes.keys()]) if (!seen.has(ip)) nodes.delete(ip);
-  nodes.gw = gw;
+  layoutKey = "";
 }
 
+let G = { W: 0, H: 0, cx: 0, cy: 0, R: 0, compact: false };
 function resize() {
-  const r = canvas.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
-  canvas.width = r.width * dpr; canvas.height = r.height * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const r = canvas.getBoundingClientRect(), dpr = Math.min(2, window.devicePixelRatio || 1);
+  canvas.width = Math.round(r.width * dpr); canvas.height = Math.round(r.height * dpr); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  layoutKey = "";
 }
 window.addEventListener("resize", resize);
 
+function overlaps(a, b) { return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h; }
+
+// Places every node once per data or size change, then puts each label radially outward and
+// runs a collision pass so labels never cover each other, a node, or the router.
+function layout() {
+  const W = canvas.clientWidth, H = canvas.clientHeight;
+  const key = W + "x" + H + ":" + lang + ":" + [...nodes.values()].map(n => n.d.ip + "=" + nameOf(n.d) + (n.d.rx_bps > 0 ? "+" : "")).join("|");
+  if (key === layoutKey) return;
+  layoutKey = key;
+  const compact = W < 560;
+  const margin = compact ? 62 : 86;
+  const R = Math.max(80, Math.min(W / 2, H / 2) - margin);
+  G = { W, H, cx: W / 2, cy: H / 2, R, compact };
+  const list = [...nodes.values()].sort((a, b) => a.i - b.i);
+  const n = list.length, twoRings = n > 7;
+  const nodeR = compact ? 12 : 15;
+  const placed = [{ x: G.cx - 44, y: G.cy - 22, w: 88, h: 66 }]; // router and its label
+  if (!compact) for (const [bx, by] of [[0, -1], [1, 0], [0, 1], [-1, 0]]) placed.push({ x: G.cx + bx * (R + 20) - 14, y: G.cy + by * (R + 20) - 8, w: 28, h: 16 });
+  for (const nd of list) {
+    nd.angle = -Math.PI / 2 + (nd.i / Math.max(1, n)) * Math.PI * 2 + (twoRings ? 0 : Math.PI / Math.max(2, n));
+    nd.ring = twoRings ? (nd.i % 2 ? 0.58 : 0.94) : 0.8;
+    nd.r = nodeR;
+    nd.x = G.cx + Math.cos(nd.angle) * R * nd.ring;
+    nd.y = G.cy + Math.sin(nd.angle) * R * nd.ring;
+    placed.push({ x: nd.x - nodeR - 3, y: nd.y - nodeR - 3, w: 2 * nodeR + 6, h: 2 * nodeR + 6, own: nd });
+  }
+  const fName = `500 ${compact ? 11 : 12}px ${SANS}`, fSub = `${compact ? 10 : 10.5}px ${MONO}`;
+  for (const nd of list) {
+    let name = nameOf(nd.d); const max = compact ? 13 : 18;
+    if (name.length > max) name = name.slice(0, max - 1) + "…";
+    const sub = nd.d.rx_bps != null && nd.d.rx_bps > 0 && !compact ? "↓ " + rate(nd.d.rx_bps) : "";
+    ctx.font = fName; const w1 = ctx.measureText(name).width;
+    ctx.font = fSub; const w2 = sub ? ctx.measureText(sub).width : 0;
+    const w = Math.max(w1, w2), h = sub ? 28 : 15;
+    const c = Math.cos(nd.angle), s = Math.sin(nd.angle);
+    let best = null;
+    for (let push = 0; push <= 54 && !best; push += 6) {
+      for (const side of [1, -1]) {           // outward first, then toward the centre
+        const dist = nd.r + (nd.d.is_new ? 12 : 7) + push;
+        const ax = nd.x + c * dist * side, ay = nd.y + s * dist * side;
+        let x, y, align;
+        if (Math.abs(c) > 0.38) { align = (c * side) > 0 ? "left" : "right"; x = align === "left" ? ax : ax - w; y = ay - h / 2; }
+        else { align = "center"; x = ax - w / 2; y = (s * side) > 0 ? ay : ay - h; }
+        const rect = { x: x - 2, y: y - 1, w: w + 4, h: h + 2 };
+        if (rect.x < 4 || rect.y < 4 || rect.x + rect.w > W - 4 || rect.y + rect.h > H - 4) continue;
+        if (placed.some(p => p.own !== nd && overlaps(rect, p))) continue;
+        best = { rect, align, tx: align === "left" ? x : align === "right" ? x + w : x + w / 2, ty: y };
+        break;
+      }
+    }
+    if (!best) { // last resort: below the node, kept inside the canvas
+      const x = Math.min(Math.max(4, nd.x - w / 2), W - w - 4), y = Math.min(nd.y + nd.r + 6, H - h - 4);
+      best = { rect: { x, y, w, h }, align: "center", tx: x + w / 2, ty: y };
+    }
+    placed.push(best.rect);
+    nd.label = { ...best, name, sub, fName, fSub };
+  }
+}
+
+function drawGlyph(tp, x, y, size, color, alpha) {
+  ctx.save(); ctx.translate(x - size / 2, y - size / 2); ctx.scale(size / 24, size / 24);
+  ctx.strokeStyle = rgba(color, alpha); ctx.lineWidth = 1.7; ctx.lineCap = "round"; ctx.lineJoin = "round";
+  ctx.stroke(pathOf(tp)); ctx.restore();
+}
+
+const SWEEP_MS = reduceMotion ? 20000 : 5200, TRAIL = Math.PI * 0.42;
 function draw(now) {
-  const W = canvas.clientWidth, H = canvas.clientHeight, cx = W / 2, cy = H / 2 + 10;
-  const R = Math.min(W, H) * 0.38;
+  if (!canvas.clientWidth) { requestAnimationFrame(draw); return; }
+  layout();
+  const { W, H, cx, cy, R, compact } = G;
   ctx.clearRect(0, 0, W, H);
-  // radar rings + sweep
-  for (let i = 1; i <= 3; i++) {
-    ctx.beginPath(); ctx.arc(cx, cy, (R * i) / 3 + 20, 0, Math.PI * 2);
-    ctx.strokeStyle = "rgba(129,140,248,0.08)"; ctx.lineWidth = 1; ctx.stroke();
+  // the instrument face: range rings, crosshair and bearing ticks
+  ctx.lineWidth = 1;
+  for (let i = 1; i <= 4; i++) {
+    ctx.beginPath(); ctx.arc(cx, cy, (R * i) / 4, 0, Math.PI * 2);
+    ctx.strokeStyle = rgba(C.accent, i === 4 ? 0.22 : 0.09); ctx.stroke();
   }
-  const sweep = (now / 2600) % (Math.PI * 2);
-  const g = ctx.createConicGradient ? ctx.createConicGradient(sweep, cx, cy) : null;
-  if (g) {
-    g.addColorStop(0, "rgba(34,211,238,0.18)"); g.addColorStop(0.08, "rgba(34,211,238,0)"); g.addColorStop(1, "rgba(34,211,238,0)");
-    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, cy, R + 40, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = rgba(C.accent, 0.06);
+  ctx.beginPath(); ctx.moveTo(cx - R, cy); ctx.lineTo(cx + R, cy); ctx.moveTo(cx, cy - R); ctx.lineTo(cx, cy + R); ctx.stroke();
+  for (let deg = 0; deg < 360; deg += 5) {
+    const a = (deg - 90) * Math.PI / 180, long = deg % 30 === 0, l = long ? 8 : 4;
+    ctx.beginPath(); ctx.moveTo(cx + Math.cos(a) * R, cy + Math.sin(a) * R); ctx.lineTo(cx + Math.cos(a) * (R + l), cy + Math.sin(a) * (R + l));
+    ctx.strokeStyle = rgba(C.accent, long ? 0.32 : 0.14); ctx.stroke();
   }
-  const list = [...nodes.values()];
-  for (const n of list) {
-    const bob = Math.sin(now / 1400 + n.angle * 3) * 6;
-    const tx = cx + Math.cos(n.angle + now / 90000) * R * n.ring, ty = cy + Math.sin(n.angle + now / 90000) * R * n.ring + bob;
-    if (!n.init) { n.x = cx; n.y = cy; n.init = true; }
-    n.x += (tx - n.x) * 0.08; n.y += (ty - n.y) * 0.08;
-    const st = status(n.d);
-    // link
-    ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(n.x, n.y);
-    ctx.strokeStyle = st === "new" ? "rgba(248,113,113,0.45)" : st === "unknown" ? "rgba(250,204,21,0.25)" : "rgba(129,140,248,0.22)";
-    ctx.lineWidth = selected === n.d.ip ? 2.5 : 1.2; ctx.stroke();
-    // packets: more & faster with more traffic
-    const mbps = (n.d.rx_bps || 0) / 1e6;
-    const want = n.d.rx_bps == null ? 1 : Math.min(8, Math.ceil(mbps / 3));
-    while (n.packets.length < want) n.packets.push(Math.random());
-    n.packets.length = want;
-    const speed = n.d.rx_bps == null ? 0.0025 : 0.003 + Math.min(0.02, mbps / 1500);
-    for (let k = 0; k < n.packets.length; k++) {
-      n.packets[k] = (n.packets[k] + speed) % 1;
-      const p = n.packets[k], px = cx + (n.x - cx) * p, py = cy + (n.y - cy) * p;
-      ctx.beginPath(); ctx.arc(px, py, n.d.rx_bps == null ? 1.6 : 2.4, 0, Math.PI * 2);
-      ctx.fillStyle = st === "new" ? "#f87171" : "#22d3ee"; ctx.fill();
+  if (!compact) {
+    ctx.font = `10px ${MONO}`; ctx.fillStyle = C.faint; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    for (const deg of [0, 90, 180, 270]) {
+      const a = (deg - 90) * Math.PI / 180;
+      ctx.fillText(String(deg).padStart(3, "0"), cx + Math.cos(a) * (R + 20), cy + Math.sin(a) * (R + 20));
     }
   }
-  // router in the middle
-  const pulse = 1 + Math.sin(now / 500) * 0.04;
-  ctx.beginPath(); ctx.arc(cx, cy, 38 * pulse, 0, Math.PI * 2);
-  const rg = ctx.createRadialGradient(cx, cy, 4, cx, cy, 44); rg.addColorStop(0, "#6366f1"); rg.addColorStop(1, "#1e1b4b");
-  ctx.fillStyle = rg; ctx.fill(); ctx.strokeStyle = "#818cf8"; ctx.lineWidth = 2; ctx.stroke();
-  ctx.font = "30px serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText("📡", cx, cy + 1);
-  ctx.font = "600 13px Inter, Segoe UI, sans-serif"; ctx.fillStyle = "#c7d2fe";
-  ctx.fillText(nodes.gw ? (nodes.gw.label || nodes.gw.hostname || t("router")) : t("router"), cx, cy + 58);
-  // device nodes
+
+  // sweep: a soft trail behind one bright edge (the only glow on the page, besides new-device pings)
+  const sweep = ((now % SWEEP_MS) / SWEEP_MS) * Math.PI * 2 - Math.PI / 2;
+  if (ctx.createConicGradient) {
+    const g = ctx.createConicGradient(sweep - TRAIL, cx, cy), f = TRAIL / (Math.PI * 2);
+    g.addColorStop(0, rgba(C.accent, 0)); g.addColorStop(f * 0.999, rgba(C.accent, 0.16)); g.addColorStop(f, rgba(C.accent, 0)); g.addColorStop(1, rgba(C.accent, 0));
+    ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(cx, cy); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.save(); ctx.shadowColor = rgba(C.accent, 0.8); ctx.shadowBlur = 8;
+  ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + Math.cos(sweep) * R, cy + Math.sin(sweep) * R);
+  ctx.strokeStyle = rgba(C.accent, 0.75); ctx.lineWidth = 1.4; ctx.stroke(); ctx.restore();
+
+  const list = [...nodes.values()];
+  // links, width by measured traffic; packets only move when the router measured traffic (no fake motion)
   for (const n of list) {
-    const st = status(n.d), age = Math.min(1, (now - n.born) / 600), sc = age < 1 ? 0.4 + 0.6 * easeOutBack(age) : 1;
-    const r = 24 * sc;
-    if (st === "new" || st === "unknown") {
-      const pr = r + 6 + ((now / 30) % 18);
-      ctx.beginPath(); ctx.arc(n.x, n.y, pr, 0, Math.PI * 2);
-      ctx.strokeStyle = st === "new" ? `rgba(248,113,113,${1 - ((now / 30) % 18) / 18})` : `rgba(250,204,21,${0.7 - ((now / 30) % 18) / 26})`;
-      ctx.lineWidth = 2; ctx.stroke();
+    const st = status(n.d), col = colorOf(st), mbps = (n.d.rx_bps || 0) / 1e6;
+    const width = n.d.rx_bps != null ? 1 + Math.min(3, Math.log2(1 + mbps) * 0.75) : 1;
+    ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(n.x, n.y);
+    ctx.strokeStyle = rgba(col, st === "known" ? 0.16 : 0.28); ctx.lineWidth = selected === n.d.ip ? width + 1 : width; ctx.stroke();
+    if (n.d.rx_bps != null && mbps > 0.05 && !reduceMotion) {
+      const want = Math.max(1, Math.min(5, Math.ceil(Math.log2(1 + mbps))));
+      while (n.packets.length < want) n.packets.push(Math.random());
+      n.packets.length = want;
+      const speed = 0.0035 + Math.min(0.012, mbps / 2000);
+      ctx.fillStyle = rgba(col, 0.9);
+      for (let k = 0; k < want; k++) {
+        n.packets[k] = (n.packets[k] + speed) % 1;
+        const p = n.packets[k], px = cx + (n.x - cx) * p, py = cy + (n.y - cy) * p;
+        ctx.beginPath(); ctx.arc(px, py, 1.3 + width * 0.35, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+  }
+
+  // router at the centre
+  ctx.beginPath(); ctx.arc(cx, cy, compact ? 15 : 18, 0, Math.PI * 2); ctx.fillStyle = C.surface; ctx.fill();
+  ctx.strokeStyle = rgba(C.accent, 0.9); ctx.lineWidth = 1.5; ctx.stroke();
+  drawGlyph("router", cx, cy, compact ? 15 : 18, C.accent, 1);
+  ctx.font = `500 ${compact ? 10.5 : 11.5}px ${MONO}`; ctx.textAlign = "center"; ctx.textBaseline = "top";
+  const gwName = gw ? (gw.label || gw.hostname || t("router")) : t("router"), gy = cy + (compact ? 21 : 25);
+  ctx.lineJoin = "round"; ctx.lineWidth = 4; ctx.strokeStyle = C.bg; ctx.strokeText(gwName, cx, gy);
+  ctx.fillStyle = C.text; ctx.fillText(gwName, cx, gy);
+
+  // blips brighten as the sweep passes and then fade, like phosphor
+  for (const n of list) {
+    const st = status(n.d), col = colorOf(st);
+    const since = (((sweep - n.angle) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+    const glow = reduceMotion ? 1 : 0.5 + 0.5 * Math.exp(-since / 1.3);
+    const age = Math.min(1, (now - n.born) / 500), sc = 0.6 + 0.4 * (1 - Math.pow(1 - age, 3));
+    const r = n.r * sc;
+    if (st === "new" && !reduceMotion) {
+      const ph = (now % 1800) / 1800;
+      ctx.save(); ctx.shadowColor = rgba(C.alert, 0.9); ctx.shadowBlur = 10;
+      ctx.beginPath(); ctx.arc(n.x, n.y, r + 4 + ph * 20, 0, Math.PI * 2);
+      ctx.strokeStyle = rgba(C.alert, 0.8 * (1 - ph)); ctx.lineWidth = 1.5; ctx.stroke(); ctx.restore();
+    }
+    if (st === "unknown") {
+      ctx.save(); ctx.setLineDash([2, 3]); ctx.beginPath(); ctx.arc(n.x, n.y, r + 4, 0, Math.PI * 2);
+      ctx.strokeStyle = rgba(C.warn, 0.55); ctx.lineWidth = 1; ctx.stroke(); ctx.restore();
     }
     ctx.beginPath(); ctx.arc(n.x, n.y, r, 0, Math.PI * 2);
-    ctx.fillStyle = "rgba(15,23,42,0.95)"; ctx.fill();
-    ctx.strokeStyle = st === "new" ? "#f87171" : st === "unknown" ? "#facc15" : st === "self" ? "#22d3ee" : "#22c55e";
-    ctx.lineWidth = selected === n.d.ip ? 3.5 : 2; ctx.stroke();
-    ctx.font = `${Math.round(22 * sc)}px serif`; ctx.fillStyle = "#fff"; ctx.fillText(S.icons[n.d.device_type] || "❓", n.x, n.y + 1);
-    ctx.font = "600 12px Inter, Segoe UI, sans-serif"; ctx.fillStyle = st === "new" ? "#fca5a5" : st === "unknown" ? "#fde68a" : "#e2e8f0";
-    const label = nameOf(n.d); ctx.fillText(label.length > 18 ? label.slice(0, 17) + "…" : label, n.x, n.y + r + 14);
-    if (st === "new") {
-      ctx.font = "700 10px Inter, sans-serif"; ctx.fillStyle = "#f87171"; ctx.fillText("🚨 " + t("status_new"), n.x, n.y - r - 10);
-    } else if (n.d.rx_bps != null && n.d.rx_bps > 0) {
-      ctx.font = "11px Inter, sans-serif"; ctx.fillStyle = "#67e8f9"; ctx.fillText("↓" + rate(n.d.rx_bps), n.x, n.y + r + 28);
-    }
+    ctx.fillStyle = C.bg; ctx.fill();
+    ctx.strokeStyle = rgba(col, 0.35 + 0.6 * glow); ctx.lineWidth = selected === n.d.ip ? 2.5 : 1.4; ctx.stroke();
+    drawGlyph(n.d.device_type, n.x, n.y, r * 1.15, col, 0.45 + 0.55 * glow);
+    if (selected === n.d.ip) { ctx.beginPath(); ctx.arc(n.x, n.y, r + 6, 0, Math.PI * 2); ctx.strokeStyle = C.text; ctx.lineWidth = 1; ctx.stroke(); }
+    const L = n.label; if (!L) continue;
+    ctx.textAlign = L.align; ctx.textBaseline = "top";
+    // a thin background-coloured halo keeps text readable where it crosses a link line
+    ctx.lineJoin = "round"; ctx.lineWidth = 4; ctx.strokeStyle = C.bg;
+    ctx.font = L.fName; ctx.strokeText(L.name, L.tx, L.ty);
+    ctx.fillStyle = st === "new" ? rgba(C.alert, 1) : st === "unknown" ? rgba(C.warn, 1) : C.text;
+    ctx.fillText(L.name, L.tx, L.ty);
+    if (L.sub) { ctx.font = L.fSub; ctx.strokeText(L.sub, L.tx, L.ty + 15); ctx.fillStyle = C.muted; ctx.fillText(L.sub, L.tx, L.ty + 15); }
+  }
+  if (!S || !S.result) {
+    ctx.font = `12px ${SANS}`; ctx.fillStyle = C.muted; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillText(t("w_nodata"), cx, cy + R / 2);
   }
   requestAnimationFrame(draw);
 }
-function easeOutBack(x) { const c1 = 1.70158, c3 = c1 + 1; return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2); }
 
 function hit(e) {
   const r = canvas.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
-  for (const n of nodes.values()) if (Math.hypot(n.x - x, n.y - y) < 28) return { n, x, y };
+  for (const n of nodes.values()) if (Math.hypot(n.x - x, n.y - y) < Math.max(22, n.r + 8)) return { n, x, y };
   return null;
 }
 canvas.addEventListener("mousemove", e => {
@@ -325,9 +503,11 @@ canvas.addEventListener("mousemove", e => {
   canvas.style.cursor = h ? "pointer" : "default";
   if (!h) { tip.style.display = "none"; return; }
   const d = h.n.d;
-  tip.innerHTML = `<b>${esc(nameOf(d))}</b><br>${esc(d.ip)} · ${esc(typeLabel(d.device_type))}<br>${esc(d.vendor || "")}`;
-  tip.style.display = "block"; tip.style.left = (h.x + 16) + "px"; tip.style.top = (h.y + 10) + "px";
+  tip.innerHTML = `<b>${esc(nameOf(d))}</b><div class="m">${esc(d.ip)} · ${esc(typeLabel(d.device_type))}${d.vendor ? " · " + esc(d.vendor) : ""}</div>`;
+  tip.style.display = "block";
+  tip.style.left = Math.min(h.x + 16, canvas.clientWidth - 250) + "px"; tip.style.top = (h.y + 12) + "px";
 });
+canvas.addEventListener("mouseleave", () => { document.getElementById("tip").style.display = "none"; });
 canvas.addEventListener("click", e => { const h = hit(e); if (h) select(h.n.d.ip); });
 
 document.getElementById("rescan").onclick = async () => { await post("/api/scan"); setTimeout(load, 400); };
@@ -335,7 +515,7 @@ document.getElementById("filter").oninput = e => { filterText = e.target.value; 
 document.querySelectorAll("#langseg button").forEach(b => b.onclick = () => {
   lang = b.dataset.lang; try { localStorage.setItem("womw-lang", lang); } catch (e) {} applyLang();
 });
-
+new ResizeObserver(resize).observe(canvas);
 resize(); load(); setInterval(load, 3000); requestAnimationFrame(draw);
 </script>
 </body>

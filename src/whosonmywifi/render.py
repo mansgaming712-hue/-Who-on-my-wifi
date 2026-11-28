@@ -109,7 +109,7 @@ def render_table(result: ScanResult, t: T, color: bool | None = None, emoji: boo
     for d in result.devices:
         kind, status = status_of(d, t)
         icon = ICONS.get(d.device_type, "?").replace("️", "") if use_emoji else ""
-        typ = f"{icon} {t.type_label(d.device_type)}".strip()
+        typ = f"{icon} {t.type_label(d.device_type)}".strip() + ("?" if d.type_confidence == "low" else "")
         name = d.display_name or (d.ai_guess and f"~{d.ai_guess}") or "-"
         if d.is_gateway and not d.label:
             name = d.hostname or t("router")
@@ -140,10 +140,21 @@ def render_summary(result: ScanResult, t: T, color: bool | None = None) -> str:
     new = [d for d in result.devices if d.is_new]
     if new:
         out.append(st.red("! " + t("new_since", n=len(new))))
+    for d in result.devices:
+        if d.back_after_days:
+            name = d.display_name or d.vendor or d.mac or d.ip
+            out.append(st.cyan("↩ " + t("back_after", name=name, days=d.back_after_days)))
+    if result.gone:
+        names = ", ".join(g.get("name") or g.get("mac", "?") for g in result.gone[:5])
+        if len(result.gone) > 5:
+            names += ", ..."
+        out.append(st.dim("↓ " + t("gone_since", n=len(result.gone), names=names)))
     if unknown:
         out.append(st.yellow("? " + t("summary_unknown", n=len(unknown))))
     else:
         out.append(st.green("✓ " + t("summary_all_known")))
+    if any(d.type_confidence == "low" for d in result.devices):
+        out.append(st.dim(t("low_conf_note")))
     if result.bandwidth_source:
         out.append(st.dim(t("bw_mikrotik", source=result.bandwidth_source, secs=result.bandwidth_seconds)))
     else:
