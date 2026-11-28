@@ -63,6 +63,7 @@ class Monitor:
     known: Callable[[], dict[str, str]] = dict  # mac -> label, read fresh each scan
     log: Callable[[str], None] = print
     demo: bool = False
+    reporter: object = None  # central.Reporter when [central] is set: each scan also goes to the central server
 
     def __post_init__(self):
         self.t = T(self.cfg.language)
@@ -143,6 +144,12 @@ class Monitor:
                 self.log(self.t("alert_sent", channel=name))
             for name, err in failed.items():
                 self.log(self.t("alert_failed", channel=name, err=err))
+        if self.reporter is not None:
+            from .central import build_report
+
+            queued, err = self.reporter.send(build_report(res, events))  # type: ignore[attr-defined]
+            if err:
+                self.log(self.t("agent_failed", err=err, n=queued))
         if self.scans % 50 == 1:
             self.history.prune(self.cfg.retain_days)
         return events

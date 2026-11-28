@@ -144,31 +144,61 @@ _AWAY = {
 }
 
 
-def demo_history(lang: str = "en", hours: int = 24, step_minutes: int = 10, preset: str = "home") -> dict:
-    """A day of made-up scans run through the real History code, so the History view shows what a monitor
-    would record. Marked demo throughout."""
-    from .history import History
+_SITES = {
+    "en": ("Head office", "Bandung branch", "Warehouse"),
+    "id": ("Kantor pusat", "Cabang Bandung", "Gudang"),
+}
+
+
+def demo_sites(lang: str = "en") -> tuple[str, ...]:
+    return _SITES.get(lang, _SITES["en"])
+
+
+def demo_db(lang: str = "en", hours: int = 24, step_minutes: int = 10, preset: str = "home"):
+    """A day of made-up scans run through the real History code, so the History (and, for the office preset, Sites)
+    views show what a monitor would record. Marked demo throughout. Returns an in-memory History."""
+    from .history import Event, History
 
     rnd = random.Random(7)
     hist = History(":memory:")
     now = time.time()
     steps = max(1, hours * 60 // step_minutes)
-    for i in range(steps, 0, -1):
-        at = now - i * step_minutes * 60
-        hour = time.localtime(at).tm_hour
-        res = demo_result(lang, seed=i, with_bandwidth=True, preset=preset)
-        res.started_at = at
-        keep = []
-        for d in res.devices:
-            if d.ip.endswith(".66") and i > 2:
-                continue  # the unknown device only just showed up
-            if hour in _AWAY.get(d.ip, ()) or (d.ip.endswith(".41") and 3 <= hour < 4) or (d.is_gateway and i in (51, 52)):
-                continue
-            if d.rtt_ms is not None and d.is_gateway and 19 <= hour < 21:
-                d.rtt_ms = round(d.rtt_ms * (6 + rnd.random() * 4), 1)  # an evening slowdown on the router
-            keep.append(d)
-        res.devices = keep
-        hist.record_scan("demo", res)
-    out = hist.overview(now - hours * 3600)
+    sites = demo_sites(lang) if preset == "office" else ("demo",)
+    for si, site in enumerate(sites):
+        for i in range(steps, 0, -1):
+            if si == 2 and i < 18:
+                continue  # the warehouse agent stopped reporting three hours ago
+            at = now - i * step_minutes * 60
+            hour = time.localtime(at).tm_hour
+            res = demo_result(lang, seed=i + 1000 * si, with_bandwidth=True, preset="home" if preset == "office" else preset)
+            res.started_at = at
+            keep = []
+            for n, d in enumerate(res.devices):
+                if si and n % (si + 1) and not d.is_gateway:
+                    continue  # the branches are smaller
+                if d.ip.endswith(".66") and i > 2:
+                    continue  # the unknown device only just showed up
+                if hour in _AWAY.get(d.ip, ()) or (d.ip.endswith(".41") and 3 <= hour < 4):
+                    continue
+                if d.is_gateway and (i in (51, 52) or (si == 1 and i in range(30, 36))):
+                    continue
+                if d.rtt_ms is not None and d.is_gateway and 19 <= hour < 21:
+                    d.rtt_ms = round(d.rtt_ms * (6 + rnd.random() * 4), 1)  # an evening slowdown on the router
+                keep.append(d)
+            res.devices = keep
+            if si:  # each branch has its own private network
+                pre = f"10.{20 + si}.0."
+                for d in res.devices:
+                    d.ip = pre + d.ip.rsplit(".", 1)[1]
+                res.network, res.interface_ip, res.gateway = pre + "0/24", pre + res.interface_ip.rsplit(".", 1)[1], pre + "1"
+            hist.record_scan(site, res)
+        if si == 0:
+            hist.add_event(Event("new", "de:ad:be:ef:66:66", "192.168.88.66", "", "", now - 2 * step_minutes * 60, site))
+    return hist
+
+
+def demo_history(lang: str = "en", hours: int = 24, step_minutes: int = 10, preset: str = "home", site: str = "") -> dict:
+    hist = demo_db(lang, hours, step_minutes, preset)
+    out = hist.overview(time.time() - hours * 3600 - step_minutes * 30, site=site or None)  # half a step of slack
     hist.close()
     return out

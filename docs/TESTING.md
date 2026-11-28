@@ -34,6 +34,19 @@ For every device it prints the IP, the MAC and where each fact came from. Then c
       `wifiwho history`.
 - [ ] **Rooms:** `wifiwho web --preset kos`, open a device, set a room. It shows in Rooms and in `wifiwho rooms`, and
       stays after restarting the dashboard.
+- [ ] **Router and modem/ONT:** after tracing, "Your equipment" names your router and modem. Open
+      `http://<that address>/` in a browser: the brand or model shown should match its login page. If it says "Not
+      detected" or names the wrong thing, please open an issue with the page title and `Server` header (no addresses).
+
+### Several sites (optional)
+
+- [ ] On the central computer: `wifiwho central add "Test site"` and keep the token, then `wifiwho central serve`.
+- [ ] On a second computer, tunnel in with `ssh -L 8790:127.0.0.1:8790 <central computer>`, set
+      `[central] url = http://127.0.0.1:8790` in monitor.ini, export `WHOSONMYWIFI_AGENT_TOKEN`, and run
+      `wifiwho monitor`. The server prints a line for each report from "Test site".
+- [ ] With a wrong token nothing is stored. After `wifiwho central rotate "Test site"` the old token stops working.
+- [ ] With two or more sites reporting, `wifiwho web` on the central computer shows Sites; a site that stops reporting
+      shows "no report for 30 min" or more.
 
 ### Business mode (optional)
 
@@ -107,6 +120,21 @@ Untuk tiap perangkat ditampilkan IP, MAC dan asal tiap data. Lalu cocokkan:
       dengan `wifiwho history`.
 - [ ] **Kamar:** `wifiwho web --preset kos`, buka satu perangkat, isi kamarnya. Muncul di Kamar dan di
       `wifiwho rooms`, dan tetap ada setelah dashboard di-restart.
+- [ ] **Router dan modem/ONT:** setelah melacak, "Perangkat jaringan kamu" menyebut router dan modem kamu. Buka
+      `http://<alamat itu>/` di browser: merek atau model yang tampil harus cocok dengan halaman login-nya. Kalau
+      tertulis "Nggak terdeteksi" atau salah sebut, tolong buka issue dengan judul halaman dan header `Server`-nya
+      (tanpa alamat).
+
+### Banyak lokasi (opsional)
+
+- [ ] Di komputer pusat: `wifiwho central add "Lokasi tes"` dan simpan token-nya, lalu `wifiwho central serve`.
+- [ ] Di komputer kedua, buka tunnel dengan `ssh -L 8790:127.0.0.1:8790 <komputer pusat>`, isi
+      `[central] url = http://127.0.0.1:8790` di monitor.ini, export `WHOSONMYWIFI_AGENT_TOKEN`, lalu jalankan
+      `wifiwho monitor`. Server menulis satu baris tiap ada laporan dari "Lokasi tes".
+- [ ] Dengan token salah nggak ada yang disimpan. Setelah `wifiwho central rotate "Lokasi tes"` token lama langsung
+      nggak berlaku.
+- [ ] Kalau dua lokasi atau lebih lapor, `wifiwho web` di komputer pusat menampilkan Lokasi; lokasi yang berhenti
+      lapor tampil "nggak lapor 30 menit" atau lebih.
 
 ### Mode bisnis (opsional)
 

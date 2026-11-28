@@ -23,6 +23,7 @@ SECRET_ENV = {
     "smtp": "WHOSONMYWIFI_SMTP_PASSWORD",
     "webhook": "WHOSONMYWIFI_WEBHOOK_SECRET",
     "router": "WHOSONMYWIFI_ROUTER_PASSWORD",
+    "central": "WHOSONMYWIFI_AGENT_TOKEN",
 }
 
 SAMPLE = """\
@@ -83,6 +84,13 @@ ssl = no
 insecure = no
 sample = 3
 
+[central]
+# Optional, multi-site: send every scan to a central server (`wifiwho central serve`). Must be https://, or
+# http://127.0.0.1 through an SSH tunnel. Token: WHOSONMYWIFI_AGENT_TOKEN (from `wifiwho central add <site>`).
+url =
+# Only if the server uses your own certificate authority: its certificate file (PEM).
+ca =
+
 [history]
 # Where scan history is kept (SQLite). Empty = history.db in the app's config folder.
 path =
@@ -141,6 +149,8 @@ class MonitorConfig:
     router: RouterConfig = field(default_factory=RouterConfig)
     history_path: Path | None = None
     retain_days: int = 90
+    central_url: str = ""
+    central_ca: str = ""
 
     def history_file(self) -> Path:
         return self.history_path or (config_dir() / "history.db")
@@ -185,7 +195,7 @@ def parse(text: str, path: Path | None = None) -> MonitorConfig:
         cp.read_string(text)
     except configparser.Error as exc:
         raise ConfigError(str(exc).splitlines()[0]) from exc
-    for name in ("site", "scan", "alerts", "telegram", "email", "webhook", "router", "history"):
+    for name in ("site", "scan", "alerts", "telegram", "email", "webhook", "router", "central", "history"):
         if not cp.has_section(name):
             cp.add_section(name)
     for sec in cp.sections():
@@ -251,6 +261,16 @@ def parse(text: str, path: Path | None = None) -> MonitorConfig:
         insecure=_bool(r, "insecure", False),
         sample=_int(r, "sample", 3, 0, 30),
     )
+    c = cp["central"]
+    cfg.central_url = c.get("url", fallback="").strip()
+    cfg.central_ca = c.get("ca", fallback="").strip()
+    if cfg.central_url:
+        from .central import check_url
+
+        try:
+            cfg.central_url = check_url(cfg.central_url)
+        except ValueError:
+            raise ConfigError("[central] url: must start with https:// (or http://127.0.0.1 through a tunnel)") from None
     h = cp["history"]
     hp = h.get("path", fallback="").strip()
     cfg.history_path = Path(hp).expanduser() if hp else None

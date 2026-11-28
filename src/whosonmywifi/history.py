@@ -225,6 +225,37 @@ class History:
         )
         return [dict(r) for r in rows]
 
+    def sites(self, since: float) -> list[dict]:
+        """One row per site that ever reported: its last scan (time, devices, network), and over ``since``: scans,
+        router uptime, average router ping and events. Only recorded numbers; None where nothing was measured."""
+        out = []
+        rows = self.db.execute("SELECT site, MAX(started) AS last FROM scans GROUP BY site ORDER BY site").fetchall()
+        for r in rows:
+            site = r["site"]
+            last = self.db.execute(
+                "SELECT devices, network, demo FROM scans WHERE site = ? ORDER BY started DESC LIMIT 1", (site,)
+            ).fetchone()
+            ov = self.overview(since, site=site, max_points=1)
+            events = self.db.execute("SELECT COUNT(*) FROM events WHERE ts >= ? AND site = ?", (since, site)).fetchone()[0]
+            new = self.db.execute(
+                "SELECT COUNT(*) FROM events WHERE ts >= ? AND site = ? AND kind = 'new'", (since, site)
+            ).fetchone()[0]
+            out.append(
+                {
+                    "site": site,
+                    "last": r["last"],
+                    "devices": last["devices"],
+                    "network": last["network"],
+                    "demo": bool(last["demo"]),
+                    "scans": ov["scans"],
+                    "router_uptime": ov["router_uptime"],
+                    "router_rtt_ms": ov["router_rtt_ms"],
+                    "events": events,
+                    "new": new,
+                }
+            )
+        return out
+
     def overview(self, since: float, site: str | None = None, max_points: int = 720) -> dict:
         """What the dashboard's History view shows, from recorded scans only.
 

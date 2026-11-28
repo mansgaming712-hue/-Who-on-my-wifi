@@ -16,18 +16,19 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib import resources
 from typing import Callable
+from urllib.parse import unquote
 
 from . import __version__
 from .auth import Session, Sessions, UserStore, audit
 from .classify import ICONS
 from .i18n import STRINGS, T
-from .models import ScanResult, safe_text
+from .models import Device, ScanResult, safe_text
 from .oui import normalize_mac
 from .report import report_svg
 from .store import Store
 
 ALLOWED_HOSTS = ("127.0.0.1", "localhost")
-PRESETS = ("home", "kos")
+PRESETS = ("home", "kos", "office")
 TRACE_GAP = 20.0
 MAX_HISTORY_HOURS = 24 * 31
 COOKIE = "wifiwho_sid"
@@ -44,8 +45,10 @@ class Dashboard:
         interval: int = 60,
         on_new: Callable[[list], None] | None = None,
         users: UserStore | None = None,
-        history_fn: Callable[[int], dict | None] | None = None,
+        history_fn: Callable[[int, str], dict | None] | None = None,
+        sites_fn: Callable[[int], list | None] | None = None,
         path_fn: Callable[[str], dict] | None = None,
+        identify_fn: Callable[[str, Device | None], dict] | None = None,
         preset: str = "home",
         extra_rooms: tuple[str, ...] = (),
     ):
@@ -65,8 +68,12 @@ class Dashboard:
         self._wake = threading.Event()
         # History view: hours -> overview dict, or None when no history has been recorded. None = not available.
         self.history_fn = history_fn
+        # Sites view (multi-site): hours -> one row per site from the central history, or None. None = not available.
+        self.sites_fn = sites_fn
         # Path view: runs only when someone presses "Trace the path"; at most one at a time, not more than every 20 s.
         self.path_fn = path_fn
+        # After a trace: which box the router and the modem/ONT hops are (ontdetect, read-only, no login).
+        self.identify_fn = identify_fn
         self.path: dict | None = None
         self.tracing = False
         self._last_trace = 0.0
@@ -111,11 +118,21 @@ class Dashboard:
                 return False
             self.tracing, self._last_trace = True, time.time()
         gateway = self.result.gateway if self.result else ""
-        fn = self.path_fn
+        known = {d.ip: d for d in self.result.devices} if self.result else {}
+        fn, ident = self.path_fn, self.identify_fn
 
         def run() -> None:
             try:
-                self.path = fn(gateway)
+                path = fn(gateway)
+                if ident is not None:
+                    from .ontdetect import boxes
+
+                    for hop in boxes(path.get("hops", [])):
+                        try:
+                            hop["device"] = ident(hop["ip"], known.get(hop["ip"]))
+                        except Exception:
+                            hop["device"] = {"detected": False}
+                self.path = path
             except Exception:
                 self.path = {"hops": [], "tool": "", "error": "path_failed", "at": time.time()}
             finally:
@@ -148,6 +165,7 @@ class Dashboard:
             "preset": self.preset,
             "rooms": self.rooms(),
             "history": self.history_fn is not None,
+            "sites": self.sites_fn is not None,
             "path": self.path,
             "tracing": self.tracing,
             "can_trace": self.path_fn is not None,
@@ -248,18 +266,23 @@ def make_handler(dash: Dashboard):
                         "strings": pre,
                     }
                 )
-            if path in ("/api/state", "/api/report.svg", "/api/history") and not self._allowed():
+            if path in ("/api/state", "/api/report.svg", "/api/history", "/api/sites") and not self._allowed():
                 return self._json({"ok": False, "error": "login"}, 401)
             if path == "/api/state":
                 return self._json(dash.state())
-            if path == "/api/history":
-                hours = 24
+            if path in ("/api/history", "/api/sites"):
+                hours, site = 24, ""
                 for part in self.path.partition("?")[2].split("&"):
                     k, _, v = part.partition("=")
                     if k == "hours" and v.isdigit():
                         hours = min(MAX_HISTORY_HOURS, max(1, int(v[:5])))
-                data = dash.history_fn(hours) if dash.history_fn else None
-                return self._json({"available": data is not None, "hours": hours, **(data or {})})
+                    elif k == "site":
+                        site = safe_text(unquote(v), 60)
+                if path == "/api/sites":
+                    rows = dash.sites_fn(hours) if dash.sites_fn else None
+                    return self._json({"available": rows is not None, "hours": hours, "sites": rows or []})
+                data = dash.history_fn(hours, site) if dash.history_fn else None
+                return self._json({"available": data is not None, "hours": hours, "site": site, **(data or {})})
             if path == "/api/report.svg":
                 if not dash.result:
                     return self._send(404, b"no scan yet", "text/plain")

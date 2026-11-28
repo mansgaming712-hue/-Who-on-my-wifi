@@ -159,11 +159,11 @@ def served():
 def test_history_endpoint(served):
     make, _ = served
     seen = []
-    dash, url = make(history=lambda hours: seen.append(hours) or {"scans": 1, "points": []})
-    assert _req(url + "api/history?hours=168") == (200, {"available": True, "hours": 168, "scans": 1, "points": []})
-    _req(url + "api/history?hours=99999")
-    _req(url + "api/history?hours=abc")
-    assert seen == [168, 744, 24]
+    dash, url = make(history=lambda hours, site: seen.append((hours, site)) or {"scans": 1, "points": []})
+    assert _req(url + "api/history?hours=168") == (200, {"available": True, "hours": 168, "site": "", "scans": 1, "points": []})
+    _req(url + "api/history?hours=99999&site=Gudang%20A")
+    _req(url + "api/history?hours=abc&site=%3Cb%3E")
+    assert seen == [(168, ""), (744, "Gudang A"), (24, "<b>")]
     dash2, url2 = make(history=None)
     assert _req(url2 + "api/history")[1]["available"] is False
 

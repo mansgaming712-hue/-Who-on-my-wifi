@@ -97,7 +97,8 @@ The first scan of a network only learns what's there, so nothing is "new" until 
 
 ## The dashboard
 
-`wifiwho web` opens five views. Each shows only what was measured; anything that wasn't is marked as unavailable.
+`wifiwho web` opens five views, plus **Sites** when several sites report to it. Each shows only what was measured;
+anything that wasn't is marked as unavailable.
 
 - **Overview:** the map, a few numbers and the device list. Tap a device for its details and where each fact came
   from.
@@ -107,8 +108,11 @@ The first scan of a network only learns what's there, so nothing is "new" until 
   or with `wifiwho rooms`.
 - **Path:** this computer > your router > a modem/ONT in between > your ISP, from your system's `traceroute`
   (`tracert` on Windows) when you press **Trace the path**. At most 4 hops, at most once every 20 seconds. A hop
-  that doesn't answer is shown as no answer, not guessed. Which access point each device uses isn't shown yet; that
-  needs SNMP/LLDP (planned).
+  that doesn't answer is shown as no answer, not guessed. Then the router and the modem/ONT are asked once for their
+  web page, without signing in, to tell their brand, model and firmware where the box shows them (see below). Which
+  access point each device uses isn't shown yet; that needs SNMP/LLDP (planned).
+- **Sites:** one row per office or branch that reports to a central server (see *Several sites*): whether it's still
+  reporting, devices at its last scan, router uptime and ping, new devices. Open a site to see its history.
 - **History:** devices online and router ping over 24 hours or 7 days, with uptime per device, from the scans that
   `wifiwho monitor` recorded. Nothing is filled in between scans.
 
@@ -182,6 +186,54 @@ wifiwho users audit                      # who signed in, who renamed what
   Use a certificate your devices trust (for example from your company's CA or `mkcert`). Never expose it to the
   internet.
 - **Sessions** end after 2 hours idle or 12 hours in total, and when the dashboard restarts.
+
+## Several sites (multi-site)
+
+One computer runs the central server; every other site runs `wifiwho monitor` as an agent and sends each scan to it.
+The central dashboard then has a **Sites** view.
+
+```bash
+# on the central computer
+wifiwho central add "Bandung branch"     # prints the site's token once; only its hash is kept
+wifiwho central serve                    # listens on 127.0.0.1:8790
+wifiwho web --business                   # Sites view, from the same history file
+
+# on each site's computer, in monitor.ini
+[central]
+url = https://central.example.org        # https, or http://127.0.0.1 through an SSH tunnel
+# and the token in the environment: WHOSONMYWIFI_AGENT_TOKEN=...
+```
+
+- **One token per site.** The site name comes from the token, never from the report, so one site can't write as
+  another. `wifiwho central rotate <site>` makes a new token and the old one stops working; `remove` and `list` do
+  the rest.
+- **Encrypted, or local.** Agents only send over https (the certificate and its name are checked; `ca =` points at
+  your own CA), or plain http to 127.0.0.1 through an SSH tunnel. The server itself listens on 127.0.0.1; put it
+  behind your VPN or a TLS reverse proxy, or use `--lan --tls-cert --tls-key` on this computer's private address.
+  Don't open it to the internet without one of those.
+- **Checked before it's stored.** Reports must be from a private network, with private addresses, valid MACs, sane
+  numbers and a recent time, and at most 2 MB. Anything else is refused and written to the audit log. Wrong tokens
+  are rate-limited per address; a correct token still gets in.
+- **Nothing lost when the link drops.** An agent keeps up to 50 unsent reports and sends them, oldest first, when
+  the server is back.
+- **Same privacy as one site:** reports carry the scan (names, IPs, MACs) to your own server, nothing else, and
+  nothing goes to any third party.
+
+## Which box is my router and modem/ONT?
+
+After you trace the path, the router and any modem/ONT on your side are identified **without signing in**: one
+`GET /` on port 80 (at most two redirects back to the same address, first 64 KB), plus what the scan already knows
+(the device's UPnP description, its network name and the maker of its MAC). It reads the `Server` header, the page
+title and a firmware version only if the page shows it openly.
+
+- Every result says where it came from and how sure it is (*sure*, *likely*, *a guess*). When nothing matches it
+  says **not detected**.
+- It never sends a user name or password, never submits a form, never tries default passwords and never tries
+  other ports or pages. Only private addresses are contacted.
+- The patterns match brand names and the usual model-number shapes (ZTE, Huawei, FiberHome, Nokia, TP-Link,
+  MikroTik and others). They haven't been checked against every firmware's real pages, so a wrong or missing answer
+  is possible. Reading the ONT's optical power and line stats still needs sample pages from real devices (help
+  welcome).
 
 ## Traffic per device (MikroTik)
 

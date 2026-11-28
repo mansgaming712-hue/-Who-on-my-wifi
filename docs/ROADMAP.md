@@ -34,16 +34,18 @@ estimated.
 - Kos preset: rooms, rooms online and traffic per room from the router (`web --preset kos`, `rooms`).
 - Ping time per device on every scan; History view with devices online, router uptime and ping, and uptime per
   device from the monitor's history.
+- Multi-site: agents report to a central server with a token per site; Sites view with each site's state
+  (`central`, `[central]`).
+- Router and modem/ONT brand, model and firmware, read without signing in, with source and confidence.
 
 ### Next
 
-1. **ONT lease plugins:** read-only plugins for common fibre ONTs (Huawei, ZTE, FiberHome). Their web pages
-   differ per ISP firmware and have no documented API, so each one needs pages captured from a real ONT first.
-   Samples are welcome in an issue (with addresses and MACs removed).
-2. **Multi-site:** lightweight agents at each site report to a central server (token auth, login required).
-3. **Topology below the router:** which access point or switch port each device is on, from LLDP and SNMP where
+1. **ONT stats plugins:** read-only optical power, line state and leases for common fibre ONTs (Huawei, ZTE,
+   FiberHome). Their pages differ per ISP firmware and need a sign-in, so each one needs pages captured from a real
+   ONT first. Samples are welcome in an issue (with addresses, MACs and serial numbers removed).
+2. **Topology below the router:** which access point or switch port each device is on, from LLDP and SNMP where
    the gear supports it.
-4. **Port checks and alerts on latency:** a device or service that stops answering, or gets slow, raises an alert.
+3. **Port checks and alerts on latency:** a device or service that stops answering, or gets slow, raises an alert.
 
 ### Planned
 
@@ -91,16 +93,18 @@ nggak pernah menyerang atau memutus perangkat, router cuma dibaca, dan angka yan
 - Preset kos: kamar, kamar yang online dan pemakaian per kamar dari router (`web --preset kos`, `rooms`).
 - Waktu ping tiap perangkat di tiap scan; tampilan Riwayat dengan perangkat online, uptime dan ping router, dan
   uptime tiap perangkat dari riwayat monitor.
+- Multi-lokasi: agen lapor ke server pusat dengan token per lokasi; tampilan Lokasi dengan keadaan tiap lokasi
+  (`central`, `[central]`).
+- Merek, model dan firmware router dan modem/ONT, dibaca tanpa login, beserta sumber dan tingkat keyakinannya.
 
 ### Berikutnya
 
-1. **Plugin lease ONT:** plugin baca-saja untuk ONT fiber yang umum (Huawei, ZTE, FiberHome). Halaman web-nya
-   beda-beda per firmware ISP dan nggak punya API resmi, jadi tiap plugin butuh contoh halaman dari ONT asli dulu.
-   Contohnya boleh dikirim lewat issue (alamat dan MAC dihapus dulu).
-2. **Multi-lokasi:** agen ringan di tiap lokasi lapor ke server pusat (pakai token, wajib login).
-3. **Topologi di bawah router:** perangkat nyambung ke access point atau port switch mana, dari LLDP dan SNMP kalau
+1. **Plugin statistik ONT:** baca-saja untuk daya optik, status jalur dan lease ONT fiber yang umum (Huawei, ZTE,
+   FiberHome). Halamannya beda per firmware ISP dan butuh login, jadi tiap plugin butuh contoh halaman dari ONT asli
+   dulu. Contohnya boleh dikirim lewat issue (alamat, MAC dan nomor seri dihapus dulu).
+2. **Topologi di bawah router:** perangkat nyambung ke access point atau port switch mana, dari LLDP dan SNMP kalau
    perangkatnya mendukung.
-4. **Cek port dan alert latency:** perangkat atau layanan yang berhenti menjawab, atau jadi lambat, memicu alert.
+3. **Cek port dan alert latency:** perangkat atau layanan yang berhenti menjawab, atau jadi lambat, memicu alert.
 
 ### Direncanakan
 

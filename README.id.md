@@ -97,8 +97,8 @@ Scan pertama di sebuah jaringan cuma mencatat apa yang ada, jadi belum ada yang 
 
 ## Dashboard
 
-`wifiwho web` punya lima tampilan. Tiap tampilan cuma menunjukkan yang diukur; yang nggak diukur ditandai nggak
-tersedia.
+`wifiwho web` punya lima tampilan, plus **Lokasi** kalau ada beberapa lokasi yang lapor ke situ. Tiap tampilan
+cuma menunjukkan yang diukur; yang nggak diukur ditandai nggak tersedia.
 
 - **Ringkasan:** peta, beberapa angka dan daftar perangkat. Klik perangkat untuk detail dan asal tiap datanya.
 - **Perangkat:** tabel yang bisa diurutkan, dengan filter (baru, belum dikenal, MAC privat, offline).
@@ -107,8 +107,12 @@ tersedia.
   detail perangkat atau pakai `wifiwho rooms`.
 - **Jalur:** komputer ini > router kamu > modem/ONT di antaranya > ISP, dari `traceroute` sistem kamu (`tracert`
   di Windows) waktu kamu tekan **Lacak jalurnya**. Paling banyak 4 lompatan, paling sering sekali tiap 20 detik.
-  Lompatan yang nggak menjawab ditampilkan nggak menjawab, nggak ditebak. Perangkat nyambung ke access point mana
-  belum ditampilkan; itu butuh SNMP/LLDP (direncanakan).
+  Lompatan yang nggak menjawab ditampilkan nggak menjawab, nggak ditebak. Lalu router dan modem/ONT dimintai halaman
+  web-nya sekali, tanpa login, untuk tahu merek, model dan firmware-nya kalau perangkatnya menampilkan itu (lihat di
+  bawah). Perangkat nyambung ke access point mana belum ditampilkan; itu butuh SNMP/LLDP (direncanakan).
+- **Lokasi:** satu baris per kantor atau cabang yang lapor ke server pusat (lihat *Banyak lokasi*): masih lapor atau
+  nggak, jumlah perangkat di scan terakhirnya, uptime dan ping router, perangkat baru. Buka satu lokasi untuk lihat
+  riwayatnya.
 - **Riwayat:** jumlah perangkat online dan ping router selama 24 jam atau 7 hari, plus uptime tiap perangkat, dari
   scan yang dicatat `wifiwho monitor`. Nggak ada yang diisi-isi di antara scan.
 
@@ -182,6 +186,54 @@ wifiwho users audit                      # siapa yang masuk, siapa ganti nama ap
   Pakai sertifikat yang dipercaya perangkat kamu (misalnya dari CA kantor atau `mkcert`). Jangan pernah dibuka ke
   internet.
 - **Sesi** berakhir setelah 2 jam nggak dipakai atau total 12 jam, dan waktu dashboard di-restart.
+
+## Banyak lokasi (multi-site)
+
+Satu komputer jadi server pusat; tiap lokasi lain menjalankan `wifiwho monitor` sebagai agen dan mengirim setiap
+scan ke sana. Dashboard pusat lalu punya tampilan **Lokasi**.
+
+```bash
+# di komputer pusat
+wifiwho central add "Cabang Bandung"     # nampilin token lokasi itu sekali; yang disimpan cuma hash-nya
+wifiwho central serve                    # dengar di 127.0.0.1:8790
+wifiwho web --business                   # tampilan Lokasi, dari file riwayat yang sama
+
+# di komputer tiap lokasi, di monitor.ini
+[central]
+url = https://central.example.org        # https, atau http://127.0.0.1 lewat SSH tunnel
+# dan token-nya di environment: WHOSONMYWIFI_AGENT_TOKEN=...
+```
+
+- **Satu token per lokasi.** Nama lokasi diambil dari token, bukan dari laporan, jadi satu lokasi nggak bisa
+  nyamar jadi lokasi lain. `wifiwho central rotate <lokasi>` bikin token baru dan token lama langsung nggak
+  berlaku; `remove` dan `list` untuk sisanya.
+- **Terenkripsi, atau lokal.** Agen cuma mengirim lewat https (sertifikat dan namanya dicek; `ca =` menunjuk ke CA
+  milikmu), atau http biasa ke 127.0.0.1 lewat SSH tunnel. Servernya sendiri dengar di 127.0.0.1; taruh di
+  belakang VPN atau reverse proxy TLS, atau pakai `--lan --tls-cert --tls-key` di alamat privat komputer ini.
+  Jangan dibuka ke internet tanpa salah satu itu.
+- **Dicek sebelum disimpan.** Laporan harus dari jaringan privat, alamat privat, MAC valid, angka masuk akal,
+  waktu yang baru, dan maksimal 2 MB. Selain itu ditolak dan dicatat di audit log. Token salah dibatasi per alamat;
+  token yang benar tetap bisa masuk.
+- **Nggak ada yang hilang waktu koneksi putus.** Agen nyimpen sampai 50 laporan yang belum terkirim dan
+  mengirimnya, yang paling lama dulu, begitu server nyala lagi.
+- **Privasinya sama seperti satu lokasi:** laporan bawa hasil scan (nama, IP, MAC) ke server milikmu sendiri, nggak
+  lebih, dan nggak ada yang dikirim ke pihak ketiga.
+
+## Router dan modem/ONT saya merek apa?
+
+Setelah jalurnya dilacak, router dan modem/ONT di sisi kamu dikenali **tanpa login**: satu `GET /` di port 80
+(maksimal dua redirect ke alamat yang sama, 64 KB pertama), ditambah apa yang sudah diketahui scan (deskripsi UPnP
+perangkat itu, nama jaringannya dan pembuat MAC-nya). Yang dibaca: header `Server`, judul halaman, dan versi firmware
+kalau halamannya memang menampilkannya terbuka.
+
+- Setiap hasil menyebut dari mana asalnya dan seberapa yakin (*yakin*, *kemungkinan*, *tebakan*). Kalau nggak ada
+  yang cocok, ditulis **nggak terdeteksi**.
+- Nggak pernah mengirim nama user atau password, nggak pernah mengisi form, nggak pernah mencoba password bawaan,
+  dan nggak mencoba port atau halaman lain. Cuma alamat privat yang dihubungi.
+- Polanya mencocokkan nama merek dan bentuk nomor model yang umum (ZTE, Huawei, FiberHome, Nokia, TP-Link,
+  MikroTik dan lainnya). Belum dicek ke halaman asli semua firmware, jadi jawaban yang salah atau kosong masih
+  mungkin. Membaca daya optik dan statistik jalur ONT masih butuh contoh halaman dari perangkat asli (bantuan
+  dipersilakan).
 
 ## Pemakaian per perangkat (MikroTik)
 

@@ -84,6 +84,37 @@ no bugs. Last full review: 2026-11-28.
   name with special characters could break the AppleScript. *Test:* `test_notification_never_puts_device_text_into_a_script`.
 - All outgoing HTTP requests only allow `http`/`https` URLs.
 
+**Multi-site: central server and agents** (`wifiwho central`, `[central]` in monitor.ini)
+
+- One random 256-bit token per site, shown once; only its SHA-256 is kept in `agents.json` (readable by your user
+  only), compared in constant time against every site. A damaged `agents.json` lets no agent in. `rotate` and
+  `remove` take effect on the next report, without a restart.
+- The site name comes from the token, never from the report, so one site can't write as another.
+- The server listens on `127.0.0.1` (plain HTTP, for a TLS reverse proxy or an SSH tunnel), or with `--lan` on this
+  computer's private address over HTTPS only (same rules as the dashboard: TLS 1.2+, 64 connections, 30-second
+  timeout). It only accepts `POST /api/agent/report`.
+- Every report is checked before it's stored: a private network and private addresses only, valid MACs, known
+  device types, finite non-negative numbers, a time within the last 7 days, at most 4,096 devices, 500 events and
+  2 MB. Text is cleaned like any network text. Refusals are written to the audit log with the reason.
+- Wrong tokens are counted per client address: over 20 in 10 minutes gives 429 and an audit entry. A correct token
+  is always let in, so one noisy client behind the same proxy can't lock out real agents.
+- Agents only send to `https://` (certificate and host name always checked; `ca =` for your own CA) or to
+  `http://127.0.0.1`/`localhost` through a tunnel. The token comes only from `WHOSONMYWIFI_AGENT_TOKEN`; the config
+  refuses a token in the file. Up to 50 unsent reports are kept in memory, never on disk.
+- *Tests:* `test_central.py` (45 tests: tokens, damaged files, every refusal, rate limit, queueing, CLI).
+
+**Router and modem/ONT identification** (after a path trace)
+
+- Contacts only your router and the private box right after it, never hops further out (they usually belong to the
+  ISP), and only private addresses.
+- One `GET /` on port 80, at most two redirects that stay on the same address and port over http, the first 64 KB,
+  6 seconds in total (a watchdog cuts off a box that drips bytes slowly). No user name, password, cookie or form is
+  ever sent; no other ports or pages are tried; no default passwords.
+- The patterns that read the page are bounded, so a hostile page can't make them slow. Everything read is cleaned
+  before it's shown, and every result names its sources and confidence, or says "not detected".
+- *Tests:* `test_ontdetect.py` (sample pages, redirects off the box, loops, size cap, slow box, hostile pages, only
+  private addresses).
+
 **Business-mode login** (`wifiwho web --business`; home mode has no login)
 
 - Passwords: 10 to 1,024 characters, stored only as scrypt hashes (N=2^15, r=8, p=1, random 16-byte salt), or
@@ -155,8 +186,21 @@ no bugs. Last full review: 2026-11-28.
   [`.env.example`](.env.example) lists the settings. The full git history was searched again for keys, tokens,
   private keys and secret files: none found.
 
+**Results of the stage 6 review (multi-site, Sites view, router/ONT identification)**
+
+- Fixed before release: a deeply nested JSON report raised an error the server didn't catch (the request failed
+  with a traceback instead of a clean 400; no data exposure); a box could have kept the path trace busy by sending
+  its page one byte at a time (now a 6-second total limit); the page patterns could be made slow by a page with
+  long runs of spaces or many unclosed `<title>` tags (now bounded); wrong-token rate limiting could also have
+  blocked a correct agent behind the same address (now a correct token always gets in).
+- Identification first contacted every private hop on the path; private hops past your modem usually belong to the
+  ISP, so it now stops at the box right after your router.
+
 **Known limits and open items**
 
+- Multi-site: the central server has no per-agent IP allow-list and no mutual TLS yet; a leaked token lets someone
+  send made-up scans for that site until you `rotate` it. Agents and server should talk over a VPN or a TLS proxy.
+- Router/ONT identification hasn't been run against real ISP devices from here; see docs/TESTING.md.
 - Business mode has no two-factor sign-in yet. With `--lan`, the lockout is per account and client address, so
   someone trying from many addresses gets more tries; use long passwords. HSTS isn't sent, so a self-signed
   certificate can be replaced later without browsers refusing the page.
@@ -245,6 +289,37 @@ Review lengkap terakhir: 2026-11-28.
   `--notify` nyala. Di macOS, nama dengan karakter khusus bisa merusak AppleScript-nya.
 - Semua request HTTP keluar cuma boleh ke URL `http`/`https`.
 
+**Multi-lokasi: server pusat dan agen** (`wifiwho central`, `[central]` di monitor.ini)
+
+- Satu token acak 256-bit per lokasi, ditampilkan sekali; yang disimpan cuma SHA-256-nya di `agents.json` (cuma
+  bisa dibaca user kamu), dibandingkan dalam waktu konstan ke semua lokasi. `agents.json` yang rusak nggak
+  membiarkan agen mana pun masuk. `rotate` dan `remove` berlaku di laporan berikutnya, tanpa restart.
+- Nama lokasi diambil dari token, bukan dari laporan, jadi satu lokasi nggak bisa nulis sebagai lokasi lain.
+- Server dengar di `127.0.0.1` (HTTP biasa, untuk reverse proxy TLS atau SSH tunnel), atau dengan `--lan` di alamat
+  privat komputer ini lewat HTTPS saja (aturannya sama dengan dashboard: TLS 1.2+, 64 koneksi, batas waktu 30
+  detik). Cuma menerima `POST /api/agent/report`.
+- Tiap laporan dicek sebelum disimpan: cuma jaringan dan alamat privat, MAC valid, jenis perangkat yang dikenal,
+  angka terbatas dan nggak negatif, waktu dalam 7 hari terakhir, maksimal 4.096 perangkat, 500 kejadian dan 2 MB.
+  Teksnya dibersihkan seperti teks jaringan lainnya. Penolakan dicatat di audit log beserta alasannya.
+- Token salah dihitung per alamat klien: lebih dari 20 dalam 10 menit dapat 429 dan dicatat di audit log. Token
+  yang benar selalu boleh masuk, jadi satu klien berisik di belakang proxy yang sama nggak bisa mengunci agen asli.
+- Agen cuma mengirim ke `https://` (sertifikat dan nama host selalu dicek; `ca =` untuk CA milikmu) atau ke
+  `http://127.0.0.1`/`localhost` lewat tunnel. Token cuma dari `WHOSONMYWIFI_AGENT_TOKEN`; config menolak token di
+  dalam file. Sampai 50 laporan yang belum terkirim disimpan di memori, nggak pernah di disk.
+- *Tes:* `test_central.py` (45 tes: token, file rusak, semua jenis penolakan, batas percobaan, antrean, CLI).
+
+**Mengenali router dan modem/ONT** (setelah melacak jalur)
+
+- Cuma menghubungi router kamu dan perangkat privat tepat sesudahnya, nggak pernah hop yang lebih jauh (biasanya
+  milik ISP), dan cuma alamat privat.
+- Satu `GET /` di port 80, maksimal dua redirect yang tetap di alamat dan port yang sama lewat http, 64 KB pertama,
+  total 6 detik (watchdog memutus perangkat yang mengirim byte pelan-pelan). Nggak pernah mengirim nama user,
+  password, cookie atau form; nggak mencoba port atau halaman lain; nggak mencoba password bawaan.
+- Pola pembaca halamannya dibatasi, jadi halaman jahat nggak bisa bikin lambat. Semua yang dibaca dibersihkan
+  sebelum ditampilkan, dan tiap hasil menyebut sumber dan tingkat keyakinannya, atau "nggak terdeteksi".
+- *Tes:* `test_ontdetect.py` (contoh halaman, redirect keluar perangkat, loop, batas ukuran, perangkat lambat,
+  halaman jahat, cuma alamat privat).
+
 **Login mode bisnis** (`wifiwho web --business`; mode rumah tanpa login)
 
 - Password: 10 sampai 1.024 karakter, cuma disimpan sebagai hash scrypt (N=2^15, r=8, p=1, salt acak 16 byte),
@@ -315,8 +390,23 @@ Review lengkap terakhir: 2026-11-28.
   [`.env.example`](.env.example) berisi daftar pengaturannya. Seluruh riwayat git dicari lagi untuk key, token,
   private key dan file rahasia: nggak ada.
 
+**Hasil review tahap 6 (multi-lokasi, tampilan Lokasi, mengenali router/ONT)**
+
+- Diperbaiki sebelum rilis: laporan JSON yang bersarang sangat dalam memicu error yang nggak ditangkap server
+  (permintaannya gagal dengan traceback, bukan 400 yang rapi; nggak ada data yang bocor); sebuah perangkat bisa
+  menahan pelacakan jalur dengan mengirim halamannya satu byte demi satu byte (sekarang total maksimal 6 detik);
+  pola pembaca halaman bisa dibikin lambat oleh halaman dengan spasi panjang atau banyak `<title>` tanpa penutup
+  (sekarang dibatasi); pembatasan token salah bisa ikut memblokir agen yang benar dari alamat yang sama (sekarang
+  token yang benar selalu boleh masuk).
+- Awalnya identifikasi menghubungi semua hop privat di jalur; hop privat setelah modem biasanya milik ISP, jadi
+  sekarang berhenti di perangkat tepat setelah router kamu.
+
 **Batasan dan yang belum**
 
+- Multi-lokasi: server pusat belum punya daftar IP agen yang diizinkan dan belum mutual TLS; token yang bocor
+  membuat orang bisa mengirim scan karangan untuk lokasi itu sampai kamu `rotate`. Agen dan server sebaiknya
+  ngobrol lewat VPN atau proxy TLS.
+- Pengenalan router/ONT belum dijalankan ke perangkat ISP asli dari sini; lihat docs/TESTING.md.
 - Mode bisnis belum punya login dua langkah. Dengan `--lan`, kunci login per akun dan alamat klien, jadi orang yang
   mencoba dari banyak alamat dapat lebih banyak percobaan; pakai password panjang. HSTS nggak dikirim, supaya
   sertifikat self-signed bisa diganti nanti tanpa browser menolak halamannya.

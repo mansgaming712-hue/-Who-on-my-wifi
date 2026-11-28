@@ -117,6 +117,13 @@
   .st::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; flex: none; }
   .st.known { color: var(--accent); } .st.unknown { color: var(--warn); } .st.new { color: var(--alert); } .st.self { color: var(--text); }
   .st.off { color: var(--faint); }
+  .histctl { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .histctl select { height: 36px; max-width: 220px; background: var(--surface); color: var(--text); border: 1px solid var(--line-2); border-radius: var(--r);
+    padding: 0 10px; font: 500 13px var(--sans); }
+  .histctl select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .sites td .cell b { font-weight: 600; } .sites tr.stale td { color: var(--muted); }
+  .sites td .net { display: block; font: 11px var(--mono); color: var(--faint); }
+  .only-sm { display: none; }
   .empty { padding: 18px 14px; color: var(--muted); }
   .emptybox { border: 1px dashed var(--line-2); border-radius: var(--r); padding: 22px; color: var(--muted); }
   .emptybox h3 { margin: 0 0 6px; color: var(--text); font-size: 15px; }
@@ -171,6 +178,15 @@
   .hop.none .g svg { color: var(--faint); }
   .hop .t { font-weight: 600; margin-top: 8px; font-size: 13.5px; }
   .hop .ip { font: 12px var(--mono); color: var(--muted); margin-top: 2px; overflow-wrap: anywhere; }
+  .hop .hopdev { font-size: 12px; color: var(--text); margin-top: 6px; overflow-wrap: anywhere; }
+  .equip { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; margin-top: 12px; }
+  .eq { border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); padding: 12px 14px; display: flex; gap: 12px; align-items: flex-start; }
+  .eq > div { flex: 1; min-width: 0; }
+  .eq > svg { color: var(--accent); flex: none; margin-top: 2px; } .eq.none > svg { color: var(--faint); }
+  .eq .top { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; }
+  .eq .top b { font-size: 14px; } .eq.none .top b { font-weight: 500; color: var(--muted); }
+  .eq .sub { white-space: normal; overflow: visible; font: 12.5px var(--sans); color: var(--muted); margin-top: 3px; overflow-wrap: anywhere; }
+  .eq .sub .mono { font: 12px var(--mono); }
   .link { flex: 0 0 auto; width: 66px; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 4px;
           font: 11px var(--mono); color: var(--muted); text-align: center; position: relative; }
   .link::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; border-top: 1px solid var(--line-2); }
@@ -259,6 +275,7 @@
     .page { padding: 16px 14px 24px; }
     .charts { grid-template-columns: 1fr; }
     .hide-sm { display: none; }
+    .only-sm { display: block; margin-top: 4px; }
     .chain { flex-direction: column; overflow: visible; }
     .hop { width: auto; }
     .link { width: auto; height: 46px; }
@@ -279,6 +296,7 @@
     </div>
   </div>
   <nav id="tabs" class="ctrl" role="tablist" aria-label="Views">
+    <button role="tab" data-view="sites" data-t="w_v_sites" hidden></button>
     <button role="tab" data-view="overview" data-t="w_v_overview"></button>
     <button role="tab" data-view="devices" data-t="w_v_devices"></button>
     <button role="tab" data-view="rooms" data-t="w_v_rooms" hidden></button>
@@ -346,9 +364,14 @@
     <div id="pathview"></div>
     <p class="foot" id="pathnote"></p>
   </section>
+  <section class="view page" id="v-sites" role="tabpanel" hidden>
+    <div class="intro row"><div><h2 data-t="w_sites_h"></h2><p data-t="w_sites_sub"></p></div></div>
+    <div id="sitesview"></div>
+  </section>
   <section class="view page" id="v-history" role="tabpanel" hidden>
     <div class="intro row"><div><h2 data-t="w_hist_h"></h2><p id="histsub"></p></div>
-      <div class="seg" id="rangeseg" role="group"><button data-h="24">24h</button><button data-h="168" data-t="w_7d"></button></div></div>
+      <div class="histctl"><select id="histsite" aria-label="Site" hidden></select>
+      <div class="seg" id="rangeseg" role="group"><button data-h="24">24h</button><button data-h="168" data-t="w_7d"></button></div></div></div>
     <div id="histview"></div>
   </section>
 </main>
@@ -391,19 +414,28 @@ const WEB = {
         w_room_devices: "{n} devices", w_room_device: "1 device", w_room_bw_na: "Traffic unavailable: needs a router plugin", w_unassigned: "Not in a room yet",
         w_rooms_none: "No rooms yet. Open a device and put it in a room, or run", w_room_field: "Room", w_room_ph: "e.g. Room 3",
         w_room_save: "Set room", w_room_admin: "Only an admin can change rooms.", w_room_saved_off: "offline now",
-        w_path_h: "Path to the internet", w_path_sub: "From this computer through your router and your ISP's equipment. Measured only when you press Trace, with your system's traceroute, at most 4 hops.",
+        w_path_h: "Path to the internet", w_path_sub: "From this computer through your router and your ISP's equipment. Measured only when you press Trace, with your system's traceroute, at most 4 hops, then your router and modem/ONT are asked once for their web page, without signing in.",
         w_trace: "Trace the path", w_tracing: "Tracing…", w_path_never: "Not traced yet. Press Trace the path to measure the first hops.",
         w_hop_you: "This computer", w_hop_router: "Your router", w_hop_lan: "Modem or ONT (your side)", w_hop_cgnat: "ISP (shared CGNAT address)",
         w_hop_isp: "ISP network", w_hop_none: "No answer", w_hop_internet: "Internet", w_hop_n: "hop {n}", w_not_measured: "not measured",
         w_lan_h: "On your network", w_lan_note: "Which access point each device uses isn't known yet. That needs SNMP or LLDP from your switches and access points, which is planned.",
         w_path_busy: "Wait a few seconds before tracing again.", w_traced_at: "Traced at {t} with {tool}.", w_lan_total: "Measured by the router: ↓ {rx}  ↑ {tx}",
         w_lan_bw_na: "Traffic: unavailable without a router plugin.", w_beyond: "beyond hop {n}: not traced",
+        w_eq_h: "Your equipment", w_eq_sub: "What your router and modem/ONT show anyone on the network without signing in. Nothing is guessed from a password or a login.",
+        w_eq_none: "Not detected", w_eq_none_why: "It doesn't say what it is without signing in.", w_eq_fw: "firmware", w_eq_from: "From {s}.",
+        w_src_upnp: "its UPnP description", w_src_http_title: "its web page title", w_src_http_server: "its web server header",
+        w_src_name: "its network name", w_src_oui: "the maker of its MAC address", w_src_http_page: "the version on its web page",
         w_hist_h: "History", w_hist_sub: "{n} scans recorded since {t}. Nothing is filled in between scans.", w_7d: "7 days",
         w_hist_none_h: "No history yet", w_hist_none: "History comes from the always-on monitor. Set it up with",
         w_hist_none2: "then leave", w_hist_none3: "running.", w_k_uptime: "Router reachable", w_k_avgping: "Average router ping", w_k_scans: "Scans",
         w_ch_devices: "Devices online", w_ch_devices_sub: "Count at each scan.", w_ch_ping: "Router ping", w_ch_ping_sub: "Red marks: the router didn't answer that scan.",
         w_up_h: "Uptime per device", w_c_uptime: "Seen in", w_c_avg: "Avg ping", w_c_last: "Last seen", w_hist_demo: "Demo history: made-up scans.",
         w_up_note: "Seen in: the share of scans that found the device, counted from the first scan that saw it.",
+        w_v_sites: "Sites", w_sites_h: "Sites", w_sites_sub: "Each office or branch whose agent reports here. Numbers are from each site's own scans and router, over the last 24 hours.",
+        w_k_sites_on: "Sites reporting", w_k_sites_stale: "Not reporting", w_k_sites_dev: "Devices online", w_k_sites_dev_sub: "latest scan of each site",
+        w_c_site: "Site", w_c_lastrep: "Last report", w_c_reach: "Router reachable", w_c_newdev: "New devices", w_c_lastdev: "Devices at last scan",
+        w_site_ok: "reporting", w_site_stale: "no report for {m} min", w_site_stale_h: "no report for {h} h", w_sites_none: "No site has reported yet. Add one with",
+        w_sites_note: "A site counts as not reporting after 30 minutes without a scan. Open a site to see its history.", w_sites_demo: "Demo sites: made-up scans.",
         w_ping: "Ping now", w_room: "Room", w_close: "Close", w_ms: "{v} ms", w_none_yet: "no data", w_loading: "Loading…", },
   id: { w_rescan: "Scan ulang", w_report: "Rapor WiFi", w_devices: "Perangkat", w_filter: "Cari nama, IP, merek",
         w_scanning: "lagi scan…", w_last: "scan terakhir {s} detik lalu", w_total: "perangkat", w_unknown: "siapa nih?", w_new: "baru",
@@ -428,19 +460,28 @@ const WEB = {
         w_room_devices: "{n} perangkat", w_room_device: "1 perangkat", w_room_bw_na: "Pemakaian nggak tersedia: butuh plugin router", w_unassigned: "Belum masuk kamar",
         w_rooms_none: "Belum ada kamar. Buka satu perangkat lalu masukkan ke kamar, atau jalankan", w_room_field: "Kamar", w_room_ph: "misal Kamar 3",
         w_room_save: "Simpan kamar", w_room_admin: "Cuma admin yang bisa ganti kamar.", w_room_saved_off: "lagi offline",
-        w_path_h: "Jalur ke internet", w_path_sub: "Dari komputer ini lewat router kamu dan perangkat ISP. Cuma diukur waktu kamu tekan Lacak, pakai traceroute bawaan sistem, maksimal 4 hop.",
+        w_path_h: "Jalur ke internet", w_path_sub: "Dari komputer ini lewat router kamu dan perangkat ISP. Cuma diukur waktu kamu tekan Lacak, pakai traceroute bawaan sistem, maksimal 4 hop, lalu router dan modem/ONT kamu dimintai halaman web-nya sekali, tanpa login.",
         w_trace: "Lacak jalurnya", w_tracing: "Lagi melacak…", w_path_never: "Belum dilacak. Tekan Lacak jalurnya untuk mengukur hop pertama.",
         w_hop_you: "Komputer ini", w_hop_router: "Router kamu", w_hop_lan: "Modem atau ONT (sisi kamu)", w_hop_cgnat: "ISP (alamat CGNAT bersama)",
         w_hop_isp: "Jaringan ISP", w_hop_none: "Nggak menjawab", w_hop_internet: "Internet", w_hop_n: "hop {n}", w_not_measured: "nggak diukur",
         w_lan_h: "Di jaringan kamu", w_lan_note: "Tiap perangkat nyambung ke access point yang mana belum diketahui. Itu butuh SNMP atau LLDP dari switch dan access point kamu, dan sudah direncanakan.",
         w_path_busy: "Tunggu beberapa detik sebelum melacak lagi.", w_traced_at: "Dilacak jam {t} pakai {tool}.", w_lan_total: "Diukur router: ↓ {rx}  ↑ {tx}",
         w_lan_bw_na: "Pemakaian: nggak tersedia tanpa plugin router.", w_beyond: "setelah hop {n}: nggak dilacak",
+        w_eq_h: "Perangkat jaringan kamu", w_eq_sub: "Apa yang ditunjukkan router dan modem/ONT kamu ke siapa pun di jaringan tanpa login. Nggak ada yang ditebak dari password atau login.",
+        w_eq_none: "Nggak terdeteksi", w_eq_none_why: "Perangkatnya nggak kasih tahu dirinya apa tanpa login.", w_eq_fw: "firmware", w_eq_from: "Dari {s}.",
+        w_src_upnp: "deskripsi UPnP-nya", w_src_http_title: "judul halaman web-nya", w_src_http_server: "header server web-nya",
+        w_src_name: "nama jaringannya", w_src_oui: "pembuat alamat MAC-nya", w_src_http_page: "versi di halaman web-nya",
         w_hist_h: "Riwayat", w_hist_sub: "{n} scan tercatat sejak {t}. Di antara scan nggak ada yang diisi-isi.", w_7d: "7 hari",
         w_hist_none_h: "Belum ada riwayat", w_hist_none: "Riwayat datang dari monitor nonstop. Siapkan dengan",
         w_hist_none2: "lalu biarkan", w_hist_none3: "tetap jalan.", w_k_uptime: "Router bisa dijangkau", w_k_avgping: "Rata-rata ping router", w_k_scans: "Scan",
         w_ch_devices: "Perangkat online", w_ch_devices_sub: "Jumlah di tiap scan.", w_ch_ping: "Ping router", w_ch_ping_sub: "Tanda merah: router nggak menjawab di scan itu.",
         w_up_h: "Uptime per perangkat", w_c_uptime: "Kelihatan di", w_c_avg: "Rata-rata ping", w_c_last: "Terakhir kelihatan", w_hist_demo: "Riwayat demo: scan karangan.",
         w_up_note: "Kelihatan di: persentase scan yang menemukan perangkat itu, dihitung dari scan pertama yang melihatnya.",
+        w_v_sites: "Lokasi", w_sites_h: "Lokasi", w_sites_sub: "Tiap kantor atau cabang yang agennya lapor ke sini. Angkanya dari scan dan router masing-masing lokasi, selama 24 jam terakhir.",
+        w_k_sites_on: "Lokasi yang lapor", w_k_sites_stale: "Nggak lapor", w_k_sites_dev: "Perangkat online", w_k_sites_dev_sub: "scan terakhir tiap lokasi",
+        w_c_site: "Lokasi", w_c_lastrep: "Laporan terakhir", w_c_reach: "Router bisa dijangkau", w_c_newdev: "Perangkat baru", w_c_lastdev: "Perangkat di scan terakhir",
+        w_site_ok: "lapor", w_site_stale: "nggak lapor {m} menit", w_site_stale_h: "nggak lapor {h} jam", w_sites_none: "Belum ada lokasi yang lapor. Tambahkan dengan",
+        w_sites_note: "Lokasi dianggap nggak lapor setelah 30 menit tanpa scan. Buka satu lokasi untuk lihat riwayatnya.", w_sites_demo: "Lokasi demo: scan karangan.",
         w_ping: "Ping sekarang", w_room: "Kamar", w_close: "Tutup", w_ms: "{v} ms", w_none_yet: "belum ada data", w_loading: "Memuat…", },
 };
 // Canvas colours follow the theme: read from the CSS tokens whenever the theme changes.
@@ -532,8 +573,12 @@ async function load() {
     if (r.status === 401) { showLogin(t("w_session_over")); return; }
     const first = !S;
     S = await r.json();
-    if (first) { lang = pickLang(S.lang); applyLang(); if (S.preset === "kos" && !location.hash) setView("rooms"); }
+    if (first) {
+      lang = pickLang(S.lang); applyLang();
+      if (!location.hash) { if (S.sites) setView("sites"); else if (S.preset === "kos") setView("rooms"); }
+    }
     if (view === "history") loadHistory();
+    if (S.sites) loadSites();
     syncNodes(); render();
   } catch (e) { document.getElementById("err").textContent = String(e); }
 }
@@ -587,12 +632,15 @@ document.getElementById("logout").onclick = async () => {
   showLogin("");
 };
 function devices() { return S && S.result ? S.result.devices : []; }
-const VIEWS = ["overview", "devices", "rooms", "path", "history"];
+const VIEWS = ["sites", "overview", "devices", "rooms", "path", "history"];
 let view = "overview", devFilter = "all", sortKey = "", sortDir = 1, HIST = null, histHours = 24, histAt = 0;
+let SITES = null, sitesAt = 0, histSite = "";
+const STALE = 1800;
 const fmtTime = s => new Date(s * 1000).toLocaleTimeString(lang === "id" ? "id-ID" : undefined, { hour: "2-digit", minute: "2-digit" });
 const fmtDate = s => new Date(s * 1000).toLocaleString(lang === "id" ? "id-ID" : undefined, { weekday: "short", hour: "2-digit", minute: "2-digit" });
 const ms = v => v == null ? "" : t("w_ms", { v: v < 10 ? v.toFixed(1) : Math.round(v) });
 const na = text => `<span class="na">${esc(text)}</span>`;
+const sitesOn = () => !!S && !!S.sites && !!SITES && SITES.available && SITES.sites.length > 0;
 const roomsOn = () => !!S && (S.preset === "kos" || (S.rooms || []).length > 0);
 function matches(d, f) {
   return !f || [nameOf(d), d.ip, d.vendor, d.mac, typeLabel(d.device_type), d.room].join(" ").toLowerCase().includes(f);
@@ -609,6 +657,9 @@ function render() {
   state.classList.toggle("busy", !!S.scanning);
   document.querySelector('[data-view="rooms"]').hidden = !roomsOn();
   if (view === "rooms" && !roomsOn()) setView("overview");
+  document.querySelector('[data-view="sites"]').hidden = !sitesOn();
+  if (view === "sites" && (!S.sites || (SITES && !sitesOn()))) setView("overview");
+  if (view === "sites") renderSites();
   renderOverview();
   if (view === "devices") renderDevices();
   if (view === "rooms") renderRooms();
@@ -739,9 +790,23 @@ function renderRooms() {
 
 // ---- path to the internet -------------------------------------------------
 const HOP_GLYPH = { you: "computer", router: "router", lan: "nas", cgnat: "ap", isp: "ap", none: "unknown", internet: "ap" };
-function hopBox(kind, title, ip, extra = "") {
+const devName = d => [d.brand, d.model].filter(Boolean).join(" ");
+function hopBox(kind, title, ip, extra = "", dev = null) {
   return `<div class="hop ${kind === "none" ? "none" : ""} ${kind === "you" ? "here" : ""}"><div class="g">${svgGlyph(HOP_GLYPH[kind] || "unknown", 18)}<span>${esc(extra)}</span></div>
-    <div class="t">${esc(title)}</div>${ip ? `<div class="ip">${esc(ip)}</div>` : ""}</div>`;
+    <div class="t">${esc(title)}</div>${ip ? `<div class="ip">${esc(ip)}</div>` : ""}${dev && dev.detected ? `<div class="hopdev">${esc(devName(dev))}</div>` : ""}</div>`;
+}
+function equipment(hops, g) {
+  const rows = hops.filter(h => h.device).map(h => {
+    const d = h.device, where = h.kind === "router" ? t("w_hop_router") : t("w_hop_lan");
+    if (!d.detected) return `<div class="eq none">${svgGlyph(HOP_GLYPH[h.kind], 20)}<div><div class="top"><b>${esc(t("w_eq_none"))}</b></div>
+      <div class="sub">${esc(where)} · <span class="mono">${esc(h.ip)}</span></div><div class="sub">${esc(t("w_eq_none_why"))}</div></div></div>`;
+    const from = (d.sources || []).map(x => t("w_src_" + x)).join(", ");
+    return `<div class="eq">${svgGlyph(HOP_GLYPH[h.kind], 20)}<div><div class="top"><b>${esc(devName(d))}</b>
+      <span class="st ${d.confidence === "high" ? "known" : d.confidence === "medium" ? "self" : "off"}">${esc(t("conf_" + (d.confidence || "low")))}</span></div>
+      <div class="sub">${esc(where)} · <span class="mono">${esc(h.ip)}</span>${d.firmware ? ` · ${esc(t("w_eq_fw"))} <span class="mono">${esc(d.firmware)}</span>` : ""}</div>
+      <div class="sub">${esc(t("w_eq_from", { s: from }))}</div></div></div>`;
+  }).join("");
+  return rows ? `<div class="intro" style="margin-top:22px"><h2 style="font-size:15px">${esc(t("w_eq_h"))}</h2><p>${esc(t("w_eq_sub"))}</p></div><div class="equip">${rows}</div>` : "";
 }
 const linkBox = (txt, measured) => `<div class="link"><span class="${measured ? "" : "na"}">${esc(txt)}</span></div>`;
 function renderPath() {
@@ -758,11 +823,12 @@ function renderPath() {
     for (const h of P.hops) {
       const title = h.kind === "router" && g ? (g.label || g.hostname || t("w_hop_router")) : t("w_hop_" + h.kind);
       html += linkBox(h.rtt_ms != null ? ms(h.rtt_ms) : t("w_not_measured"), h.rtt_ms != null) +
-        hopBox(h.kind, title, h.ip, t("w_hop_n", { n: h.n }));
+        hopBox(h.kind, title, h.ip, t("w_hop_n", { n: h.n }), h.device);
     }
     html += linkBox(t("w_beyond", { n: P.max }), false) + hopBox("none", t("w_hop_internet"), "", "");
   }
   html += `</div>`;
+  if (P && P.hops) html += equipment(P.hops, g);
   if (P && P.error) html = `<div class="emptybox">${esc(t(P.error))}</div>` + html;
   else if (!P) html += `<p class="foot">${esc(t("w_path_never"))}</p>`;
   if (res) {
@@ -785,10 +851,10 @@ document.getElementById("tracebtn").onclick = async () => {
 
 // ---- history ------------------------------------------------------------
 async function loadHistory(force) {
-  if (!force && HIST && Date.now() - histAt < 60000 && HIST.hours === histHours) return;
+  if (!force && HIST && Date.now() - histAt < 60000 && HIST.hours === histHours && (HIST.site || "") === histSite) return;
   histAt = Date.now();
   try {
-    const r = await fetch("/api/history?hours=" + histHours, { cache: "no-store" });
+    const r = await fetch("/api/history?hours=" + histHours + (histSite ? "&site=" + encodeURIComponent(histSite) : ""), { cache: "no-store" });
     if (r.status === 401) { showLogin(t("w_session_over")); return; }
     HIST = await r.json();
   } catch (e) { HIST = { available: false, error: String(e) }; }
@@ -812,8 +878,20 @@ function chart(points, get, opts) {
   const xt = [0, 0.25, 0.5, 0.75, 1].map(f => { const ts = t0 + (t1 - t0) * f; return `<text class="ax" x="${X(ts)}" y="${H - 4}" text-anchor="${f === 0 ? "start" : f === 1 ? "end" : "middle"}">${esc(histHours > 24 ? fmtDate(ts) : fmtTime(ts))}</text>`; }).join("");
   return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="${esc(opts.label)}">${ticks}${area}<path class="ln" d="${d}"/>${gaps}${xt}</svg>`;
 }
+function siteSelect() {
+  const sel = document.getElementById("histsite"), list = sitesOn() ? SITES.sites.map(x => x.site) : [];
+  if (list.length && !list.includes(histSite)) { histSite = list[0]; HIST = null; }
+  if (!list.length && histSite) { histSite = ""; HIST = null; }
+  sel.hidden = !list.length;
+  sel.setAttribute("aria-label", t("w_c_site"));
+  const want = list.map(n => `<option>${esc(n)}</option>`).join("");
+  if (sel.dataset.k !== want) { sel.innerHTML = want; sel.dataset.k = want; }
+  if (list.length) sel.value = histSite;
+}
+document.getElementById("histsite").onchange = e => { histSite = e.target.value; HIST = null; renderHistory(); };
 function renderHistory() {
   const box = document.getElementById("histview"), sub = document.getElementById("histsub");
+  siteSelect();
   document.querySelectorAll("#rangeseg button").forEach(b => { b.classList.toggle("on", +b.dataset.h === histHours); b.setAttribute("aria-pressed", +b.dataset.h === histHours); });
   if (!HIST) { box.innerHTML = `<p class="foot">${esc(t("w_loading"))}</p>`; loadHistory(); return; }
   if (!HIST.available || !HIST.scans) {
@@ -848,6 +926,59 @@ function renderHistory() {
   bindOpen(box, "tbody tr[data-ip]");
 }
 document.querySelectorAll("#rangeseg button").forEach(b => b.onclick = () => { histHours = +b.dataset.h; HIST = null; renderHistory(); });
+
+// ---- sites (central server) ------------------------------------------------
+async function loadSites(force) {
+  if (!force && SITES && Date.now() - sitesAt < 30000) return;
+  sitesAt = Date.now();
+  try {
+    const r = await fetch("/api/sites?hours=24", { cache: "no-store" });
+    if (r.status === 401) { showLogin(t("w_session_over")); return; }
+    SITES = await r.json();
+  } catch (e) { SITES = { available: false, sites: [] }; }
+  render();
+}
+function siteState(x) {
+  const age = Math.max(0, S.now - x.last);
+  if (age < STALE) return { on: true, label: t("w_site_ok") };
+  return { on: false, label: age < 7200 ? t("w_site_stale", { m: Math.round(age / 60) }) : t("w_site_stale_h", { h: Math.round(age / 3600) }) };
+}
+function renderSites() {
+  const box = document.getElementById("sitesview");
+  if (!SITES) { box.innerHTML = `<p class="foot">${esc(t("w_loading"))}</p>`; loadSites(); return; }
+  const list = SITES.sites || [];
+  if (!list.length) { box.innerHTML = `<div class="emptybox">${esc(t("w_sites_none"))} <code>wifiwho central add &lt;site&gt;</code></div>`; return; }
+  const st = list.map(siteState), on = st.filter(x => x.on).length, stale = list.length - on;
+  const total = list.reduce((a, x) => a + (x.devices || 0), 0);
+  let html = `<div class="tiles wide">` +
+    tile(t("w_k_sites_on"), `${on}<small>${esc(t("w_k_rooms_of", { n: list.length }))}</small>`, on === list.length ? "ok" : "") +
+    tile(t("w_k_sites_stale"), String(stale), stale ? "warn" : "") +
+    tile(t("w_k_sites_dev"), `${total}<small>${esc(t("w_k_sites_dev_sub"))}</small>`) + `</div>`;
+  const order = list.map((x, i) => i).sort((a, b) => (st[a].on - st[b].on) || list[a].site.localeCompare(list[b].site));
+  const rows = order.map(i => {
+    const x = list[i], s2 = st[i], up = x.router_uptime, badge = `<span class="st ${s2.on ? "known" : "unknown"}">${esc(s2.label)}</span>`;
+    return `<tr class="${s2.on ? "" : "stale"}" data-site="${esc(x.site)}" tabindex="0" role="button">
+      <td><div class="cell"><span><b>${esc(x.site)}</b><span class="net">${esc(x.network || "")}</span><span class="only-sm">${badge}</span></span></div></td>
+      <td class="hide-sm">${badge}</td>
+      <td class="num">${x.devices != null ? x.devices : na("-")}</td>
+      <td class="num hide-sm">${up != null ? up + "%" : na(t("w_none_yet"))}</td>
+      <td class="num hide-sm">${x.router_rtt_ms != null ? esc(ms(x.router_rtt_ms)) : na("-")}</td>
+      <td class="num">${x.new ? `<span class="st new">${x.new}</span>` : "0"}</td>
+      <td class="mono hide-sm">${esc(fmtDate(x.last))}</td></tr>`;
+  }).join("");
+  html += `<div class="tablewrap sites"><table><thead><tr>
+    <th><button>${esc(t("w_c_site"))}</button></th><th class="hide-sm"><button>${esc(t("w_c_status"))}</button></th><th class="num"><button>${esc(t("w_c_lastdev"))}</button></th>
+    <th class="num hide-sm"><button>${esc(t("w_c_reach"))}</button></th><th class="num hide-sm"><button>${esc(t("w_k_avgping"))}</button></th>
+    <th class="num"><button>${esc(t("w_c_newdev"))}</button></th><th class="hide-sm"><button>${esc(t("w_c_lastrep"))}</button></th></tr></thead><tbody>${rows}</tbody></table></div>
+    <p class="foot">${esc(t("w_sites_note"))}${list.some(x => x.demo) ? " " + esc(t("w_sites_demo")) : ""}</p>`;
+  box.innerHTML = html;
+  box.querySelectorAll("th button").forEach(b => b.tabIndex = -1);
+  box.querySelectorAll("tr[data-site]").forEach(el => {
+    const go = () => { histSite = el.dataset.site; HIST = null; setView("history"); };
+    el.onclick = go;
+    el.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); go(); } };
+  });
+}
 
 // ---- detail drawer ------------------------------------------------------
 let opener = null;

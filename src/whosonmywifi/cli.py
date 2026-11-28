@@ -20,7 +20,8 @@ from .render import Style, render_evidence, render_summary, render_table, suppor
 from .store import Store
 
 COMMANDS = (
-    "scan", "web", "watch", "monitor", "history", "report", "known", "rooms", "users", "path", "speedtest", "update-oui", "plugins",
+    "scan", "web", "watch", "monitor", "history", "report", "known", "rooms", "users", "path", "central", "speedtest", "update-oui",
+    "plugins",
 )  # fmt: skip
 
 
@@ -105,9 +106,9 @@ def build_parser() -> argparse.ArgumentParser:
     w.add_argument("--tls-key", default="", metavar="FILE", help="its private key (PEM) for --lan; never logged or copied")
     w.add_argument(
         "--preset",
-        choices=["home", "kos"],
+        choices=["home", "kos", "office"],
         default="home",
-        help="kos: rooms view for a boarding house (rooms online, per-room traffic)",
+        help="kos: rooms view for a boarding house (rooms online, per-room traffic); office: sites view first",
     )
 
     wa = sub.add_parser("watch", parents=[common], help="keep scanning and alert when a new device joins")
@@ -167,6 +168,17 @@ def build_parser() -> argparse.ArgumentParser:
     pa = sub.add_parser("path", parents=[common], help="trace the first hops to the internet (router, ISP modem/ONT, ISP)")
     pa.add_argument("--json", action="store_true", help="print JSON")
     pa.add_argument("--demo", action="store_true", help="show a made-up example path")
+
+    ce = sub.add_parser("central", parents=[common], help="multi-site: receive scans from each site's monitor")
+    ce.add_argument("action", choices=["serve", "add", "rotate", "remove", "list"])
+    ce.add_argument("site", nargs="*", help="site name, as the dashboard should show it")
+    ce.add_argument("--port", type=_ranged(int, 1, 65535), default=8790)
+    ce.add_argument(
+        "--lan", action="store_true", help="listen on this computer's private address (needs --tls-cert and --tls-key)"
+    )
+    ce.add_argument("--tls-cert", default="", metavar="FILE", help="HTTPS certificate (PEM) for --lan")
+    ce.add_argument("--tls-key", default="", metavar="FILE", help="its private key (PEM); never logged or copied")
+    ce.add_argument("--history", default="", metavar="FILE", help="history database to write (default: the monitor's)")
 
     sub.add_parser("update-oui", parents=[common], help="download the latest vendor list from IEEE")
     sub.add_parser("plugins", parents=[common], help="list router plugins")
@@ -341,7 +353,9 @@ def cmd_web(args, t: T) -> int:
         on_new=on_new,
         users=users,
         history_fn=_history_source(args),
+        sites_fn=_sites_source(args),
         path_fn=_path_demo if args.demo else _trace,
+        identify_fn=_identify_demo if args.demo else _identify,
         preset=args.preset,
         extra_rooms=_demo_rooms(args),
     )
@@ -381,14 +395,25 @@ def _demo_rooms(args) -> tuple[str, ...]:
     return tuple(room_name(n, args.lang) for n in DEMO_EMPTY_ROOMS)
 
 
-def _history_source(args):
-    """What the dashboard's History view reads: the monitor's history file (read per request, only if it exists),
-    or a made-up day in --demo."""
+def _sites_source(args):
+    """The Sites view: one row per site in the history file, shown when it holds more than one site (a central
+    server's), or made-up sites with --demo --preset office."""
     if args.demo:
-        from .demo import demo_history
+        if args.preset != "office":
+            return None
+        from .demo import demo_db
 
-        cache: dict[int, dict] = {}
-        return lambda hours: cache.setdefault(min(hours, 24), demo_history(args.lang, hours=min(hours, 24), preset=args.preset))
+        cache: dict[int, list] = {}
+
+        def demo(hours: int) -> list:
+            h = min(hours, 24)
+            if h not in cache:
+                hist = demo_db(args.lang, hours=24, preset="office")
+                cache[h] = hist.sites(time.time() - h * 3600)
+                hist.close()
+            return cache[h]
+
+        return demo
     from . import config as cfgmod
     from .history import History
 
@@ -398,12 +423,49 @@ def _history_source(args):
     except cfgmod.ConfigError:
         db = cfgmod.MonitorConfig().history_file()
 
-    def read(hours: int) -> dict | None:
+    def read(hours: int) -> list | None:
         if not db.exists():
             return None
         hist = History(db)
         try:
-            return hist.overview(time.time() - hours * 3600)
+            rows = hist.sites(time.time() - hours * 3600)
+        finally:
+            hist.close()
+        return rows if len(rows) > 1 else None
+
+    return read
+
+
+def _history_source(args):
+    """What the dashboard's History view reads: the monitor's history file (read per request, only if it exists),
+    or a made-up day in --demo."""
+    if args.demo:
+        from .demo import demo_history
+
+        cache: dict[tuple, dict] = {}
+
+        def demo(hours: int, site: str = "") -> dict:
+            key = (min(hours, 24), site)
+            if key not in cache:
+                cache[key] = demo_history(args.lang, hours=key[0], preset=args.preset, site=site)
+            return cache[key]
+
+        return demo
+    from . import config as cfgmod
+    from .history import History
+
+    try:
+        cfg = cfgmod.load(cfgmod.default_path()) if cfgmod.default_path().exists() else cfgmod.MonitorConfig()
+        db = cfg.history_file()
+    except cfgmod.ConfigError:
+        db = cfgmod.MonitorConfig().history_file()
+
+    def read(hours: int, site: str = "") -> dict | None:
+        if not db.exists():
+            return None
+        hist = History(db)
+        try:
+            return hist.overview(time.time() - hours * 3600, site=site or None)
         finally:
             hist.close()
 
@@ -549,7 +611,21 @@ def cmd_monitor(args, t: T) -> int:
     def log(line: str) -> None:
         print(line, flush=True)
 
-    mon = Monitor(cfg, scan, hist, channels, known=lambda: store.known, log=log, demo=args.demo)
+    reporter = None
+    if cfg.central_url:
+        import os
+
+        from .central import AGENT_ENV, Reporter
+
+        token = os.environ.get(AGENT_ENV, "")
+        if not token:
+            print(t("agent_no_token", env=AGENT_ENV), file=sys.stderr)
+        else:
+            try:
+                reporter = Reporter(cfg.central_url, token, cfg.central_ca)
+            except (OSError, ValueError):
+                raise SystemExit(t("agent_bad_ca", path=cfg.central_ca)) from None
+    mon = Monitor(cfg, scan, hist, channels, known=lambda: store.known, log=log, demo=args.demo, reporter=reporter)
     names = ", ".join(c.name for c in channels) or t("mon_no_channels")
     print(t("mon_started", site=cfg.site.name, net=cfg.site.network or "-", secs=cfg.interval, channels=names))
     if args.demo:
@@ -734,6 +810,29 @@ def _path_demo(gateway: str = "") -> dict:
     }
 
 
+def _identify(ip: str, dev=None) -> dict:
+    """Which box is at ``ip``: read-only, from its own web page and what the scan knows. See ontdetect."""
+    from . import ontdetect
+
+    found = ontdetect.detect(
+        ip, vendor=dev.vendor if dev else "", name=dev.hostname if dev else "", upnp=dev.model if dev else ""
+    )
+    return found.to_dict()
+
+
+def _identify_demo(ip: str, dev=None) -> dict:
+    """Made-up answers for --demo: the router names itself, the ONT shows its model and firmware on its login page."""
+    from . import ontdetect
+
+    if ip.endswith(".1") and ip.startswith("192.168.88."):
+        found = ontdetect.identify({}, vendor="Routerboard.com", name="MikroTik-hAP")
+    else:
+        found = ontdetect.identify(
+            ontdetect.page_facts("Mini web server 1.0 ZTE corp 2005.", "<title>F670L</title>Software Version: V9.0.11P1N12")
+        )
+    return dict(found.to_dict(), demo=True)
+
+
 def _trace(gateway: str) -> dict:
     from . import netpath
 
@@ -751,6 +850,11 @@ def cmd_path(args, t: T) -> int:
             print(t("no_network"), file=sys.stderr)
             return 1
         res = _trace(local.gateway)
+    from .ontdetect import boxes
+
+    ident = _identify_demo if args.demo else _identify
+    for h in boxes(res["hops"]):
+        h["device"] = ident(h["ip"])
     if args.json:
         print(json.dumps(res, indent=2))
         return 0 if not res["error"] else 1
@@ -761,8 +865,20 @@ def cmd_path(args, t: T) -> int:
     for h in res["hops"]:
         rtt = f"{h['rtt_ms']:g} ms" if h["rtt_ms"] is not None else "-"
         print(f"  {h['n']}  {h['ip'] or '*':<15}  {rtt:>9}  {t('hop_' + h['kind'])}")
+        if "device" in h:
+            print("     " + _device_line(h["device"], t))
     print(t("path_note", target=netpath.TARGET, n=res["max"]))
     return 0
+
+
+def _device_line(d: dict, t: T) -> str:
+    if not d.get("detected"):
+        return t("ont_none")
+    what = " ".join(x for x in (d.get("brand"), d.get("model")) if x)
+    if d.get("firmware"):
+        what += "  " + t("ont_fw", fw=d["firmware"])
+    how = ", ".join(t("ont_src_" + s) for s in d.get("sources", []))
+    return t("ont_line", what=what, how=how, conf=t("conf_" + d.get("confidence", "low")))
 
 
 def _read_new_password(args, t: T) -> str:
@@ -772,6 +888,75 @@ def _read_new_password(args, t: T) -> str:
     if getpass.getpass(t("user_pw_again")) != first:
         raise SystemExit(t("user_pw_mismatch"))
     return first
+
+
+def cmd_central(args, t: T) -> int:
+    from .auth import audit
+    from .central import AGENT_ENV, AgentStore, Central, central_server
+
+    agents = AgentStore()
+    site = " ".join(args.site)
+    if args.action in ("add", "rotate"):
+        try:
+            token = agents.add(site, replace=args.action == "rotate")
+        except ValueError as exc:
+            print(t(exc.args[0], site=site), file=sys.stderr)
+            return 2
+        audit("agent_" + ("added" if args.action == "add" else "rotated"), client="local", site=site)
+        print(t("central_added", site=site, env=AGENT_ENV))
+        print(token)  # shown once, never stored
+        return 0
+    if args.action == "remove":
+        if not agents.remove(site):
+            print(t("central_unknown_site", site=site), file=sys.stderr)
+            return 1
+        audit("agent_removed", client="local", site=site)
+        print(t("central_removed", site=site))
+        return 0
+    if args.action == "list":
+        if not agents.sites:
+            print(t("central_none"))
+        for name, rec in sorted(agents.sites.items()):
+            print(f"{name}  ({time.strftime('%Y-%m-%d', time.localtime(rec['created']))})")
+        return 0
+    # serve
+    from pathlib import Path
+
+    from . import config as cfgmod
+    from .history import History
+    from .web import LanError
+
+    if args.lan and not (args.tls_cert and args.tls_key):
+        raise SystemExit(t("lan_needs_tls"))
+    if not agents.sites:
+        raise SystemExit(t("central_none"))
+    db = Path(args.history).expanduser() if args.history else cfgmod.MonitorConfig().history_file()
+    if not args.history and cfgmod.default_path().exists():
+        try:
+            db = cfgmod.load(cfgmod.default_path()).history_file()
+        except cfgmod.ConfigError:
+            pass
+    central = Central(
+        History(db), agents, log=lambda s: print(t("central_got", site=s, when=time.strftime("%H:%M:%S")), flush=True)
+    )
+    try:
+        if args.lan:
+            from .netinfo import local_ip
+
+            httpd, url = central_server(central, args.port, local_ip(), args.tls_cert, args.tls_key)
+        else:
+            httpd, url = central_server(central, args.port)
+    except LanError as exc:
+        raise SystemExit(t(exc.args[0])) from None
+    except OSError as exc:
+        raise SystemExit(f"port {args.port}: {exc}") from exc
+    audit("central_started", client="local", port=args.port, lan=bool(args.lan))
+    print(t("central_serving", url=url, n=len(agents.sites), db=str(db)))
+    try:
+        httpd.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    return 0
 
 
 def cmd_users(args, t: T) -> int:
@@ -881,6 +1066,7 @@ def main(argv: list[str] | None = None) -> int:
         "users": cmd_users,
         "rooms": cmd_rooms,
         "path": cmd_path,
+        "central": cmd_central,
         "speedtest": cmd_speedtest,
         "update-oui": cmd_update_oui,
         "plugins": cmd_plugins,
