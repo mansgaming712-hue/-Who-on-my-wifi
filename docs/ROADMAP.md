@@ -26,14 +26,16 @@ estimated.
 - Always-on monitor with an authorisation record, SQLite history, retention, and alerts by Telegram, email or
   webhook (`monitor`, `history`).
 - Speed test with history, WiFi Report Card, Dockerfile.
+- Business mode: local accounts (admin, viewer), hashed passwords, sign-in lockout, audit log (`users`,
+  `web --business`). Home mode stays login-free.
 
 ### Next
 
 1. **ONT lease plugins:** read-only plugins for common fibre ONTs (Huawei, ZTE, FiberHome). Their web pages
    differ per ISP firmware and have no documented API, so each one needs pages captured from a real ONT first.
    Samples are welcome in an issue (with addresses and MACs removed).
-2. **Business mode with local login:** admin and viewer roles, passwords hashed and kept only on your machine.
-   Home mode stays login-free.
+2. **Reaching the dashboard from another computer:** only with business mode on and HTTPS with your own
+   certificate. Until then, use an SSH tunnel.
 3. **New interface:** device list and cards with clear status, a topology view
    (internet, ONT, router, access points and switches, devices) built from real data (traceroute hops, LLDP and
    SNMP where the gear supports it), light and dark modes, phone and desktop.
@@ -46,7 +48,6 @@ estimated.
 - Multi-site: lightweight agents at each site report to a central server (token auth, login required).
 - SNMP v2c/v3 polling (read-only) for interface counters, uptime and LLDP neighbours.
 - Syslog intake and SIEM export (JSON lines, CEF, syslog).
-- Audit log of who changed what in business mode.
 - PDF and CSV audit reports.
 - Docker Compose for the monitor and central server.
 - More router plugins (OpenWrt, TP-Link, UniFi-compatible controllers) through the plugin system.
@@ -81,14 +82,16 @@ nggak pernah menyerang atau memutus perangkat, router cuma dibaca, dan angka yan
 - Monitor nonstop dengan catatan izin, riwayat SQLite, batas simpan, dan alert lewat Telegram, email atau webhook
   (`monitor`, `history`).
 - Tes kecepatan dengan riwayat, Rapor WiFi, Dockerfile.
+- Mode bisnis: akun lokal (admin, viewer), password di-hash, akun dikunci setelah salah berkali-kali, log audit
+  (`users`, `web --business`). Mode rumah tetap tanpa login.
 
 ### Berikutnya
 
 1. **Plugin lease ONT:** plugin baca-saja untuk ONT fiber yang umum (Huawei, ZTE, FiberHome). Halaman web-nya
    beda-beda per firmware ISP dan nggak punya API resmi, jadi tiap plugin butuh contoh halaman dari ONT asli dulu.
    Contohnya boleh dikirim lewat issue (alamat dan MAC dihapus dulu).
-2. **Mode bisnis dengan login lokal:** peran admin dan viewer, password di-hash dan cuma disimpan di komputer
-   kamu. Mode rumah tetap tanpa login.
+2. **Buka dashboard dari komputer lain:** cuma dengan mode bisnis nyala dan HTTPS pakai sertifikat kamu sendiri.
+   Sementara itu, pakai SSH tunnel.
 3. **Tampilan baru:** daftar dan kartu perangkat dengan status yang jelas, peta topologi
    (internet, ONT, router, access point dan switch, perangkat) dari data asli (hop traceroute, LLDP dan SNMP kalau
    perangkatnya mendukung), mode terang dan gelap, HP dan desktop.
@@ -101,7 +104,6 @@ nggak pernah menyerang atau memutus perangkat, router cuma dibaca, dan angka yan
 - Multi-lokasi: agen ringan di tiap lokasi lapor ke server pusat (pakai token, wajib login).
 - Polling SNMP v2c/v3 (cuma baca) untuk counter interface, uptime dan tetangga LLDP.
 - Terima syslog dan ekspor ke SIEM (JSON lines, CEF, syslog).
-- Log audit siapa mengubah apa di mode bisnis.
 - Laporan audit PDF dan CSV.
 - Docker Compose untuk monitor dan server pusat.
 - Plugin router lain (OpenWrt, TP-Link, controller yang kompatibel UniFi) lewat sistem plugin.

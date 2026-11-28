@@ -73,6 +73,28 @@ no bugs. Last full review: 2026-11-28.
   name with special characters could break the AppleScript. *Test:* `test_notification_never_puts_device_text_into_a_script`.
 - All outgoing HTTP requests only allow `http`/`https` URLs.
 
+**Business-mode login** (`wifiwho web --business`; home mode has no login)
+
+- Passwords: 10 to 1,024 characters, stored only as scrypt hashes (N=2^15, r=8, p=1, random 16-byte salt), or
+  argon2id when `argon2-cffi` is installed. Hashes are compared in constant time. Hashes with weaker or out-of-range
+  settings are refused. Bcrypt isn't used, since it would need a package on every install.
+- `users.json` and `audit.log` are created readable by your user only (Linux, macOS). A damaged `users.json` stops
+  every sign-in instead of letting anyone in.
+- A wrong user name and a wrong password give the same answer and take about the same time.
+- Five failed tries for one account lock it for five minutes.
+- Sessions: a new random 256-bit id at every sign-in (no session fixation), in an `HttpOnly`, `SameSite=Strict`
+  cookie, ended after 2 hours idle, 12 hours total, sign-out, or a dashboard restart. Removing an account, changing
+  its role or resetting its password applies to open sessions at once.
+- CSRF: every POST, the sign-in included, also needs the page's random token in a header, which another website
+  can't read.
+- Viewers can't name devices; the server checks the role on every request, not just the page.
+- The audit log records sign-ins, failures, lockouts, sign-outs, renames, rescans and account changes, with time,
+  user and client address. Never a password.
+- The dashboard still listens on `127.0.0.1` only, with business mode on too.
+- At most two password checks run at once, and the session and failure tables have a size limit, so a flood of
+  sign-in attempts can't use up memory.
+- *Tests:* `test_auth.py` (35 tests).
+
 **Secrets and privacy**
 
 - Router, SMTP, Telegram and webhook secrets come only from environment variables. The config file refuses any key
@@ -106,13 +128,16 @@ no bugs. Last full review: 2026-11-28.
   values; non-http URLs from environment variables.
 - Fixed in the detection update: `update-oui` printed a traceback when the download was incomplete and its message
   was English only; maker names from the download weren't cleaned; the download had no size limit.
+- Found while building the login, fixed before release: many sign-in attempts at once could each hold 32 MB for
+  hashing; failure and session records could grow without limit.
 - `npm audit` for `promo/`: 0 known vulnerabilities. Manual search of the whole git history for keys, tokens and
   personal email addresses: none found (only placeholder passwords in the MikroTik guide).
 
 **Known limits and open items**
 
-- Login for business mode isn't built yet. When it is: passwords hashed with scrypt (standard library) or argon2id
-  when installed, stored only on your machine, with sessions and CSRF protection.
+- Business mode has no two-factor sign-in yet, and no way to reach the dashboard from another computer except an
+  SSH tunnel (planned: HTTPS with your own certificate, opt-in).
+- Login lockout is per account and kept in memory, so it resets when the dashboard restarts.
 - The router API on port 8728 sends the login without encryption. Use `--router-ssl` (port 8729) where you can.
 - The Docker image runs as root inside the container so `ping` works without extra setup.
 - Anyone who can log in to the same computer can open the dashboard on `127.0.0.1` while it runs.
@@ -186,6 +211,27 @@ Review lengkap terakhir: 2026-11-28.
   `--notify` nyala. Di macOS, nama dengan karakter khusus bisa merusak AppleScript-nya.
 - Semua request HTTP keluar cuma boleh ke URL `http`/`https`.
 
+**Login mode bisnis** (`wifiwho web --business`; mode rumah tanpa login)
+
+- Password: 10 sampai 1.024 karakter, cuma disimpan sebagai hash scrypt (N=2^15, r=8, p=1, salt acak 16 byte),
+  atau argon2id kalau `argon2-cffi` terpasang. Hash dibandingkan dalam waktu konstan. Hash dengan pengaturan yang
+  lebih lemah atau di luar batas ditolak. Bcrypt nggak dipakai karena butuh paket tambahan di tiap instalasi.
+- `users.json` dan `audit.log` dibuat cuma bisa dibaca user kamu (Linux, macOS). `users.json` yang rusak menghentikan
+  semua login, bukan membiarkan siapa pun masuk.
+- Nama user salah dan password salah dapat jawaban yang sama dan makan waktu kurang lebih sama.
+- Lima kali gagal untuk satu akun menguncinya lima menit.
+- Sesi: id acak 256-bit baru di tiap login (tanpa session fixation), di cookie `HttpOnly` dan `SameSite=Strict`,
+  berakhir setelah 2 jam nggak dipakai, total 12 jam, keluar, atau dashboard di-restart. Menghapus akun, mengganti
+  peran atau reset password langsung berlaku untuk sesi yang sedang terbuka.
+- CSRF: tiap POST, termasuk login, juga butuh token acak dari halaman di header, yang nggak bisa dibaca website lain.
+- Viewer nggak bisa kasih nama perangkat; server mengecek peran di tiap request, bukan cuma di halaman.
+- Log audit mencatat login, gagal login, akun terkunci, keluar, ganti nama, scan ulang dan perubahan akun, dengan
+  waktu, user dan alamat klien. Nggak pernah password.
+- Dashboard tetap cuma dengar di `127.0.0.1`, juga waktu mode bisnis nyala.
+- Paling banyak dua pengecekan password jalan bersamaan, dan tabel sesi dan percobaan gagal ada batas ukurannya,
+  jadi banjir percobaan login nggak bisa menghabiskan memori.
+- *Tes:* `test_auth.py` (35 tes).
+
 **Rahasia dan privasi**
 
 - Rahasia router, SMTP, Telegram dan webhook cuma dari environment variable. File config menolak key yang namanya
@@ -219,13 +265,16 @@ Review lengkap terakhir: 2026-11-28.
   nilai opsi di luar batas; URL non-http dari environment variable.
 - Diperbaiki di update deteksi: `update-oui` menampilkan traceback kalau download-nya nggak lengkap dan pesannya cuma
   bahasa Inggris; nama merek dari download belum dibersihkan; download-nya belum dibatasi ukurannya.
+- Ditemukan waktu membuat login, diperbaiki sebelum rilis: banyak percobaan login sekaligus masing-masing bisa
+  memakai 32 MB untuk hashing; catatan percobaan gagal dan sesi bisa bertambah tanpa batas.
 - `npm audit` untuk `promo/`: 0 celah yang diketahui. Pencarian manual di seluruh riwayat git untuk key, token dan
   email pribadi: nggak ada (cuma contoh password di panduan MikroTik).
 
 **Batasan dan yang belum**
 
-- Login untuk mode bisnis belum dibuat. Nanti: password di-hash pakai scrypt (standard library) atau argon2id
-  kalau terpasang, cuma disimpan di komputer kamu, dengan session dan proteksi CSRF.
+- Mode bisnis belum punya login dua langkah, dan dashboard belum bisa dibuka dari komputer lain kecuali lewat SSH
+  tunnel (direncanakan: HTTPS pakai sertifikat kamu sendiri, opsional).
+- Kunci login per akun disimpan di memori, jadi ke-reset waktu dashboard di-restart.
 - API router di port 8728 mengirim login tanpa enkripsi. Pakai `--router-ssl` (port 8729) kalau bisa.
 - Image Docker jalan sebagai root di dalam container supaya `ping` jalan tanpa pengaturan tambahan.
 - Siapa pun yang bisa login ke komputer yang sama bisa membuka dashboard di `127.0.0.1` selama dashboard-nya jalan.

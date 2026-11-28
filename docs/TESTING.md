@@ -29,6 +29,15 @@ For every device it prints the IP, the MAC and where each fact came from. Then c
 - [ ] Tapping a device shows its details and "Evidence". Naming a device keeps the name after a rescan.
 - [ ] It works on a phone-sized window and in both languages (`--lang id`).
 
+### Business mode (optional)
+
+- [ ] `wifiwho users add <you> --role admin`, then `wifiwho web --business`: the dashboard asks to sign in.
+- [ ] A wrong password shows one line; five wrong tries lock that account for five minutes.
+- [ ] A viewer account sees everything but can't name devices.
+- [ ] `wifiwho users remove <viewer>` while they're signed in: their next refresh goes back to the sign-in page.
+- [ ] `wifiwho users audit` lists the sign-ins and renames, with no passwords.
+- [ ] On a phone-sized window the sign-in page fits without sideways scrolling.
+
 ### Router (MikroTik, optional)
 
 - [ ] With the read-only user from [MIKROTIK.md](MIKROTIK.md): `wifiwho --mikrotik 192.168.88.1 --router-ssl` shows
@@ -81,6 +90,15 @@ Untuk tiap perangkat ditampilkan IP, MAC dan asal tiap data. Lalu cocokkan:
       **nggak** bisa dibuka.
 - [ ] Klik perangkat menampilkan detail dan "Bukti". Nama yang kamu kasih tetap ada setelah scan ulang.
 - [ ] Jalan di jendela seukuran HP dan di dua bahasa (`--lang id`).
+
+### Mode bisnis (opsional)
+
+- [ ] `wifiwho users add <kamu> --role admin`, lalu `wifiwho web --business`: dashboard minta masuk.
+- [ ] Password salah menampilkan satu baris; lima kali salah mengunci akun itu lima menit.
+- [ ] Akun viewer bisa lihat semuanya tapi nggak bisa kasih nama perangkat.
+- [ ] `wifiwho users remove <viewer>` waktu dia sedang login: begitu halamannya refresh, balik ke halaman masuk.
+- [ ] `wifiwho users audit` menampilkan login dan ganti nama, tanpa password.
+- [ ] Di jendela seukuran HP, halaman masuk muat tanpa geser ke samping.
 
 ### Router (MikroTik, opsional)
 

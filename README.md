@@ -137,6 +137,25 @@ wifiwho history events          # what happened (also: devices, scans, --json)
   measured them.
 - An alert carries the device's name, IP and MAC to the channel you chose, so those details reach that service.
 
+## Business mode: sign-in and roles
+
+Home use needs no login. For an office or a shared computer, turn on sign-in:
+
+```bash
+wifiwho users add budi --role admin      # asks for a password (10+ characters)
+wifiwho users add sari --role viewer
+wifiwho web --business                   # the dashboard now asks to sign in
+wifiwho users audit                      # who signed in, who renamed what
+```
+
+- **Roles:** an admin can name devices; a viewer can look and rescan. Add, remove, change roles and reset passwords
+  with `wifiwho users` on this computer. Changes apply at once, also to people already signed in.
+- **Stored locally:** `users.json` (hashes only, readable by your user only) and `audit.log` in the config folder.
+  Install `pip install "whos-on-my-wifi[argon2]"` to hash with argon2id; otherwise scrypt is used.
+- **Still local only:** the dashboard keeps listening on `127.0.0.1`. To reach it from another computer, use an
+  SSH tunnel (`ssh -L 8787:127.0.0.1:8787 you@that-computer`).
+- **Sessions** end after 2 hours idle or 12 hours in total, and when the dashboard restarts.
+
 ## Traffic per device (MikroTik)
 
 A computer on WiFi can't see other devices' traffic, and this tool won't pretend it can.
@@ -209,8 +228,10 @@ Set it once with `WHOSONMYWIFI_AI=ollama`. Pick a model with `--ai-model` or `WH
   guess (which never gets MACs or full IPs).
 - **Checked on every push:** tests on Ubuntu, macOS and Windows, CodeQL code scanning, dependency audits
   (`pip-audit`, `npm audit`), a secret scan and security lint.
-- Business-mode login is planned (see the [roadmap](docs/ROADMAP.md)); its passwords will be hashed and kept only
-  on your machine.
+- **Optional login (business mode).** Accounts live only on this computer. Passwords are stored as scrypt hashes
+  (Python's standard library), or argon2id when the `argon2` extra is installed; never as plain text. Bcrypt isn't
+  used because it would need an extra package for every install. Five wrong tries lock that account for five
+  minutes, and every sign-in and change goes to a local audit log.
 
 What was checked, the results, and how to report a problem privately: [SECURITY.md](SECURITY.md).
 None of this is a promise of zero bugs; if you find one, please report it.

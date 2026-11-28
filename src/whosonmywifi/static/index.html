@@ -88,6 +88,23 @@
   #detail .ev p { margin: 8px 0 0; }
   #detail input { flex: 1; min-width: 0; height: 36px; background: var(--surface); border: 1px solid var(--line-2); color: var(--text); border-radius: var(--r); padding: 0 10px; font: inherit; }
 
+  #who { font: 12px var(--mono); color: var(--muted); display: none; }
+  #logout { display: none; }
+  body.business #who, body.business #logout { display: inline-flex; }
+  #login { display: none; flex: 1; align-items: center; justify-content: center; padding: 32px 16px; }
+  body.locked #login { display: flex; }
+  body.locked main, body.locked .ctrl, body.locked #who, body.locked #logout { display: none !important; }
+  .card { width: 100%; max-width: 360px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 24px; }
+  .card h2 { font-size: 18px; font-weight: 600; margin: 0 0 4px; }
+  .card p { color: var(--muted); margin: 0 0 18px; font-size: 13px; }
+  .card label { display: block; font-size: 12.5px; color: var(--muted); margin: 12px 0 6px; }
+  .card input { width: 100%; height: 44px; background: var(--bg); border: 1px solid var(--line-2); color: var(--text); border-radius: var(--r); padding: 0 12px; font: 15px var(--sans); }
+  .card input:focus { border-color: var(--accent); outline: none; }
+  .card button { width: 100%; height: 44px; justify-content: center; margin-top: 18px; font-size: 14px; }
+  .card .msg { min-height: 20px; margin-top: 12px; font-size: 13px; color: var(--alert); }
+  .card .note { margin: 14px 0 0; font-size: 12px; color: var(--muted); }
+  .card code { font: 12px var(--mono); color: var(--text); }
+
   footer { color: var(--faint); font-size: 12px; padding: 10px 20px; display: flex; gap: 16px; flex-wrap: wrap; border-top: 1px solid var(--line); }
   footer a { color: var(--muted); }
   #err { color: var(--alert); }
@@ -119,11 +136,26 @@
   </div>
   <div class="spacer"></div>
   <span id="scanstate" aria-live="polite"></span>
-  <button class="primary" id="rescan"><span data-t="w_rescan"></span></button>
-  <a class="btn" id="report" target="_blank" rel="noopener"><span data-t="w_report"></span></a>
-  <a class="btn" id="story" target="_blank" rel="noopener"><span data-t="w_story"></span></a>
+  <button class="primary ctrl" id="rescan"><span data-t="w_rescan"></span></button>
+  <a class="btn ctrl" id="report" target="_blank" rel="noopener"><span data-t="w_report"></span></a>
+  <a class="btn ctrl" id="story" target="_blank" rel="noopener"><span data-t="w_story"></span></a>
+  <span id="who"></span>
+  <button id="logout"><span data-t="w_logout"></span></button>
   <div class="seg" id="langseg" role="group" aria-label="Language"><button data-lang="en">EN</button><button data-lang="id">ID</button></div>
 </header>
+<section id="login" aria-labelledby="login-h">
+  <form class="card" id="loginform" novalidate>
+    <h2 id="login-h" data-t="w_signin"></h2>
+    <p data-t="w_signin_sub"></p>
+    <label for="lu" data-t="w_user"></label>
+    <input id="lu" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="32" required>
+    <label for="lp" data-t="w_password"></label>
+    <input id="lp" name="password" type="password" autocomplete="current-password" maxlength="1024" required>
+    <button class="primary" id="loginbtn"><span data-t="w_signin_btn"></span></button>
+    <div class="msg" id="loginmsg" role="alert" aria-live="assertive"></div>
+    <p class="note"><span data-t="w_signin_note"></span> <code>wifiwho users add</code></p>
+  </form>
+</section>
 <main>
   <section id="mapwrap">
     <div id="readout"></div>
@@ -152,13 +184,23 @@ const WEB = {
         w_label: "Name this device", w_save: "Save", w_vendor: "Vendor", w_mac: "MAC", w_ports: "Open ports",
         w_seen: "First seen", w_reason: "Why this type", w_ai: "AI guess", w_traffic: "Traffic now",
         w_demo: "Demo data", w_none: "-", w_nodata: "Waiting for the first scan…", w_private: "private MAC",
-        w_story: "Story", w_back: "Back again", w_days: "after {d} days away", w_model: "Model" },
+        w_story: "Story", w_back: "Back again", w_days: "after {d} days away", w_model: "Model",
+        w_signin: "Sign in", w_signin_sub: "This dashboard is in business mode.", w_user: "User name", w_password: "Password",
+        w_signin_btn: "Sign in", w_bad_login: "That user name and password don't match.",
+        w_locked: "Too many tries. Try again in {m} min.", w_fill: "Enter your user name and password.",
+        w_signin_note: "Accounts are kept on this computer only. An admin adds them with", w_logout: "Sign out",
+        w_admin: "admin", w_viewer: "viewer", w_viewer_only: "Only an admin can name devices.", w_session_over: "Signed out. Please sign in again." },
   id: { w_rescan: "Scan ulang", w_report: "Rapor WiFi", w_devices: "Perangkat", w_filter: "Cari nama, IP, merek",
         w_scanning: "lagi scan…", w_last: "scan terakhir {s} detik lalu", w_total: "perangkat", w_unknown: "siapa nih?", w_new: "baru",
         w_label: "Kasih nama perangkat ini", w_save: "Simpan", w_vendor: "Merek", w_mac: "MAC", w_ports: "Port terbuka",
         w_seen: "Pertama kelihatan", w_reason: "Kenapa jenis ini", w_ai: "Tebakan AI", w_traffic: "Pemakaian sekarang",
         w_demo: "Data demo", w_none: "-", w_nodata: "Nunggu scan pertama…", w_private: "MAC acak",
-        w_story: "Story", w_back: "Muncul lagi", w_days: "setelah {d} hari menghilang", w_model: "Model" },
+        w_story: "Story", w_back: "Muncul lagi", w_days: "setelah {d} hari menghilang", w_model: "Model",
+        w_signin: "Masuk", w_signin_sub: "Dashboard ini lagi di mode bisnis.", w_user: "Nama user", w_password: "Password",
+        w_signin_btn: "Masuk", w_bad_login: "Nama user dan password-nya nggak cocok.",
+        w_locked: "Terlalu banyak percobaan. Coba lagi {m} menit lagi.", w_fill: "Isi nama user dan password kamu.",
+        w_signin_note: "Akun cuma disimpan di komputer ini. Admin menambahkannya dengan", w_logout: "Keluar",
+        w_admin: "admin", w_viewer: "viewer", w_viewer_only: "Cuma admin yang bisa kasih nama perangkat.", w_session_over: "Kamu sudah keluar. Silakan masuk lagi." },
 };
 const C = { bg: "#0a0c0b", surface: "#0f1311", text: "#e4e9e6", muted: "#8b9690", faint: "#5d6862",
             accent: [95, 217, 154], warn: [233, 180, 76], alert: [255, 106, 92], white: [228, 233, 230] };
@@ -191,6 +233,7 @@ const pathOf = tp => PATHS[tp] || (PATHS[tp] = new Path2D(GLYPH[tp] || GLYPH.unk
 const svgGlyph = (tp, size = 20) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${GLYPH[tp] || GLYPH.unknown}"/></svg>`;
 
 let S = null, lang = "en", selected = null, filterText = "";
+let SESSION = { business: false, user: "", role: "" }, timer = null;
 const nodes = new Map();   // ip -> node {d, i, angle, ring, x, y, r, label, packets}
 let gw = null, layoutKey = "";
 const canvas = document.getElementById("map"), ctx = canvas.getContext("2d");
@@ -202,7 +245,8 @@ function pickLang(forced) {
   return (navigator.language || "en").toLowerCase().startsWith("id") ? "id" : "en";
 }
 function t(k, vars) {
-  const pool = Object.assign({}, S ? S.strings.en : {}, WEB.en, S ? S.strings[lang] : {}, WEB[lang]);
+  const pre = SESSION.strings || {};
+  const pool = Object.assign({}, pre.en || {}, S ? S.strings.en : {}, WEB.en, pre[lang] || {}, S ? S.strings[lang] : {}, WEB[lang]);
   let s = pool[k] || k;
   if (vars) for (const [a, b] of Object.entries(vars)) s = s.replace("{" + a + "}", b);
   return s;
@@ -224,6 +268,7 @@ function applyLang() {
   document.documentElement.lang = lang;
   document.querySelectorAll("[data-t]").forEach(el => el.textContent = t(el.dataset.t));
   document.getElementById("filter").placeholder = t("w_filter");
+  document.getElementById("who").textContent = SESSION.user ? `${SESSION.user} · ${t("w_" + SESSION.role)}` : "";
   document.querySelectorAll("#langseg button").forEach(b => { b.classList.toggle("on", b.dataset.lang === lang); b.setAttribute("aria-pressed", b.dataset.lang === lang); });
   document.getElementById("report").href = "/api/report.svg?lang=" + lang;
   document.getElementById("story").href = "/api/report.svg?story=1&lang=" + lang;
@@ -233,6 +278,7 @@ function applyLang() {
 async function load() {
   try {
     const r = await fetch("/api/state", { cache: "no-store" });
+    if (r.status === 401) { showLogin(t("w_session_over")); return; }
     const first = !S;
     S = await r.json();
     if (first) { lang = pickLang(S.lang); applyLang(); }
@@ -241,8 +287,53 @@ async function load() {
 }
 async function post(path, body) {
   const r = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json", "X-Token": TOKEN }, body: JSON.stringify(body || {}) });
-  return r.json();
+  let j = {};
+  try { j = await r.json(); } catch (e) {}
+  if (r.status === 401 && path !== "/api/login") showLogin(t("w_session_over"));
+  return Object.assign({ status: r.status }, j);
 }
+const canEdit = () => !SESSION.business || SESSION.role === "admin";
+function showLogin(msg) {
+  if (timer) { clearInterval(timer); timer = null; }
+  S = null; selected = null;
+  document.body.classList.add("locked");
+  document.getElementById("loginmsg").textContent = msg || "";
+  document.getElementById("lp").value = "";
+  applyLang();
+  setTimeout(() => document.getElementById(document.getElementById("lu").value ? "lp" : "lu").focus(), 0);
+}
+function showApp() {
+  document.body.classList.remove("locked");
+  document.body.classList.toggle("business", SESSION.business);
+  document.getElementById("who").textContent = SESSION.user ? `${SESSION.user} · ${t("w_" + SESSION.role)}` : "";
+  load();
+  if (!timer) timer = setInterval(load, 3000);
+}
+async function boot() {
+  try { SESSION = await (await fetch("/api/session", { cache: "no-store" })).json(); }
+  catch (e) { document.getElementById("err").textContent = String(e); }
+  lang = pickLang(SESSION.lang); applyLang();
+  if (SESSION.business && !SESSION.user) showLogin(""); else showApp();
+}
+document.getElementById("loginform").onsubmit = async (e) => {
+  e.preventDefault();
+  const user = document.getElementById("lu").value.trim(), password = document.getElementById("lp").value;
+  const msg = document.getElementById("loginmsg"), btn = document.getElementById("loginbtn");
+  if (!user || !password) { msg.textContent = t("w_fill"); return; }
+  btn.disabled = true; msg.textContent = "";
+  try {
+    const r = await post("/api/login", { user, password });
+    if (r.ok) { SESSION = Object.assign({}, SESSION, { business: true, user: r.user, role: r.role }); document.getElementById("lp").value = ""; showApp(); }
+    else if (r.status === 429) msg.textContent = t("w_locked", { m: Math.max(1, Math.ceil((r.retry || 60) / 60)) });
+    else { msg.textContent = t("w_bad_login"); document.getElementById("lp").select(); }
+  } catch (err) { msg.textContent = String(err); }
+  btn.disabled = false;
+};
+document.getElementById("logout").onclick = async () => {
+  await post("/api/logout");
+  SESSION = Object.assign({}, SESSION, { user: "", role: "" });
+  showLogin("");
+};
 function devices() { return S && S.result ? S.result.devices : []; }
 
 function render() {
@@ -303,7 +394,8 @@ function renderDetail() {
     row("w_ports", (d.open_ports || []).join(", ")) + row("w_traffic", bw) + row("w_seen", seen) +
     row("evi_last_seen", d.last_seen ? new Date(d.last_seen * 1000).toLocaleString(lang === "id" ? "id-ID" : undefined) : "") +
     row("w_back", d.back_after_days ? t("w_days").replace("{d}", d.back_after_days) : "") + `</dl>` + evidenceBlock(d) +
-    (d.mac && !S.result.demo ? `<form id="lf"><input id="lname" maxlength="60" aria-label="${esc(t("w_label"))}" placeholder="${esc(t("w_label"))}" value="${esc(d.label)}"><button>${esc(t("w_save"))}</button></form>` : "");
+    (d.mac && !S.result.demo && !canEdit() ? `<p class="note">${esc(t("w_viewer_only"))}</p>` : "") +
+    (d.mac && !S.result.demo && canEdit() ? `<form id="lf"><input id="lname" maxlength="60" aria-label="${esc(t("w_label"))}" placeholder="${esc(t("w_label"))}" value="${esc(d.label)}"><button>${esc(t("w_save"))}</button></form>` : "");
   const lf = document.getElementById("lf");
   if (lf) lf.onsubmit = async (e) => { e.preventDefault(); await post("/api/known", { mac: d.mac, name: document.getElementById("lname").value }); load(); };
 }
@@ -540,7 +632,7 @@ document.querySelectorAll("#langseg button").forEach(b => b.onclick = () => {
   lang = b.dataset.lang; try { localStorage.setItem("womw-lang", lang); } catch (e) {} applyLang();
 });
 new ResizeObserver(resize).observe(canvas);
-resize(); load(); setInterval(load, 3000); requestAnimationFrame(draw);
+resize(); boot(); requestAnimationFrame(draw);
 </script>
 </body>
 </html>

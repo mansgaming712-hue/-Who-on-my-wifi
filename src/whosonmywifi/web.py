@@ -12,6 +12,7 @@ from importlib import resources
 from typing import Callable
 
 from . import __version__
+from .auth import Session, Sessions, UserStore, audit
 from .classify import ICONS
 from .i18n import STRINGS, T
 from .models import ScanResult, safe_text
@@ -20,6 +21,7 @@ from .report import report_svg
 from .store import Store
 
 ALLOWED_HOSTS = ("127.0.0.1", "localhost")
+COOKIE = "wifiwho_sid"
 
 
 class Dashboard:
@@ -30,12 +32,16 @@ class Dashboard:
         lang: str | None,
         interval: int = 60,
         on_new: Callable[[list], None] | None = None,
+        users: UserStore | None = None,
     ):
         self.scan_fn = scan_fn
         self.store = store
         self.forced_lang = lang
         self.interval = interval
         self.on_new = on_new
+        # Business mode: a UserStore means every page except the login needs a session. None = home mode, no login.
+        self.users = users
+        self.sessions = Sessions()
         self.token = secrets.token_urlsafe(24)
         self.result: ScanResult | None = None
         self.error = ""
@@ -81,6 +87,7 @@ class Dashboard:
             "strings": STRINGS,
             "icons": ICONS,
             "now": time.time(),
+            "business": self.users is not None,
         }
 
 
@@ -115,8 +122,43 @@ def make_handler(dash: Dashboard):
             self.end_headers()
             self.wfile.write(body)
 
-        def _json(self, obj, code=200):
-            self._send(code, json.dumps(obj).encode(), "application/json; charset=utf-8")
+        def _json(self, obj, code=200, extra: dict | None = None):
+            self._send(code, json.dumps(obj).encode(), "application/json; charset=utf-8", extra)
+
+        def _client(self) -> str:
+            return str(self.client_address[0])
+
+        def _sid(self) -> str:
+            for part in (self.headers.get("Cookie") or "").split(";"):
+                k, _, v = part.strip().partition("=")
+                if k == COOKIE:
+                    return v
+            return ""
+
+        def _session(self) -> Session | None:
+            if dash.users is None:
+                return None
+            s = dash.sessions.get(self._sid())
+            if s is None:
+                return None
+            dash.users.refresh()
+            role = dash.users.role_of(s.user, since=s.created)
+            if not role:  # the account was removed or its password changed: its sessions end too
+                dash.sessions.end(self._sid())
+                return None
+            s.role = role  # a role changed with `wifiwho users` applies at once
+            return s
+
+        def _allowed(self, role: str = "viewer") -> bool:
+            """Home mode: always. Business mode: a live session, and admin for admin-only actions."""
+            if dash.users is None:
+                return True
+            s = self._session()
+            return bool(s and (role == "viewer" or s.role == "admin"))
+
+        def _who(self) -> str:
+            s = self._session()
+            return s.user if s else ""
 
         def do_GET(self):
             if not self._host_ok():
@@ -125,6 +167,20 @@ def make_handler(dash: Dashboard):
             if path in ("/", "/index.html"):
                 html = page.replace("__TOKEN__", dash.token)
                 return self._send(200, html.encode(), "text/html; charset=utf-8")
+            if path == "/api/session":
+                s = self._session()
+                pre = {lg: {k: STRINGS[lg][k] for k in ("tagline", "ethics")} for lg in STRINGS}  # shown on the sign-in page
+                return self._json(
+                    {
+                        "business": dash.users is not None,
+                        "user": s.user if s else "",
+                        "role": s.role if s else "",
+                        "lang": dash.forced_lang,
+                        "strings": pre,
+                    }
+                )
+            if path in ("/api/state", "/api/report.svg") and not self._allowed():
+                return self._json({"ok": False, "error": "login"}, 401)
             if path == "/api/state":
                 return self._json(dash.state())
             if path == "/api/report.svg":
@@ -154,10 +210,26 @@ def make_handler(dash: Dashboard):
             if not isinstance(body, dict):
                 return self._json({"ok": False, "error": "bad json"}, 400)
             path = self.path.split("?")[0]
+            if path == "/api/login":
+                return self._login(body)
+            if path == "/api/logout":
+                s = self._session()
+                if s:
+                    dash.sessions.end(self._sid())
+                    audit("logout", s.user, self._client())
+                return self._json({"ok": True}, extra={"Set-Cookie": f"{COOKIE}=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0"})
+            if path in ("/api/scan", "/api/known") and not self._allowed("viewer"):
+                return self._json({"ok": False, "error": "login"}, 401)
             if path == "/api/scan":
                 dash.trigger()
+                if dash.users is not None:
+                    audit("scan_requested", self._who(), self._client())
                 return self._json({"ok": True})
             if path == "/api/known":
+                if not self._allowed("admin"):
+                    if dash.users is not None:
+                        audit("denied", self._who(), self._client(), action="label")
+                    return self._json({"ok": False, "error": "admin only"}, 403)
                 if dash.store is None:
                     return self._json({"ok": False, "error": "demo mode"}, 400)
                 try:
@@ -170,12 +242,39 @@ def make_handler(dash: Dashboard):
                 else:
                     dash.store.remove_known(mac)
                 dash.store.save()
+                if dash.users is not None:
+                    audit("label_set" if name else "label_removed", self._who(), self._client(), mac=mac, name=name)
                 if dash.result:
                     for d in dash.result.devices:
                         if d.mac == mac:
                             d.label = name
                 return self._json({"ok": True})
             self._send(404, b"not found", "text/plain")
+
+        def _login(self, body: dict):
+            if dash.users is None:
+                return self._json({"ok": False, "error": "no login in home mode"}, 400)
+            user = str(body.get("user", ""))[:64].strip().lower()
+            password = str(body.get("password", ""))
+            key = f"{self._client()}|{user}"
+            wait = dash.sessions.locked(key)
+            if wait:
+                audit("login_locked", user, self._client())
+                return self._json({"ok": False, "error": "locked", "retry": wait}, 429, {"Retry-After": str(wait)})
+            dash.users.refresh()
+            role = dash.users.check(user, password)
+            if not role:
+                dash.sessions.failed(key)
+                audit("login_failed", user, self._client())
+                return self._json({"ok": False, "error": "bad_login"}, 401)
+            dash.sessions.succeeded(key)
+            old = self._sid()
+            if old:
+                dash.sessions.end(old)
+            sid = dash.sessions.create(user, role)
+            audit("login", user, self._client(), role=role)
+            cookie = f"{COOKIE}={sid}; HttpOnly; SameSite=Strict; Path=/; Max-Age=43200"
+            return self._json({"ok": True, "user": user, "role": role}, extra={"Set-Cookie": cookie})
 
     return Handler
 

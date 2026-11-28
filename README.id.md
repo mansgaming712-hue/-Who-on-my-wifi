@@ -137,6 +137,25 @@ wifiwho history events          # apa aja yang terjadi (juga: devices, scans, --
   kosong kalau nggak diukur router.
 - Notifikasi bawa nama, IP dan MAC perangkat ke saluran yang kamu pilih, jadi data itu sampai ke layanan tersebut.
 
+## Mode bisnis: login dan peran
+
+Untuk di rumah nggak perlu login. Untuk kantor atau komputer yang dipakai bareng, nyalakan login:
+
+```bash
+wifiwho users add budi --role admin      # nanya password (minimal 10 karakter)
+wifiwho users add sari --role viewer
+wifiwho web --business                   # dashboard sekarang minta masuk
+wifiwho users audit                      # siapa yang masuk, siapa ganti nama apa
+```
+
+- **Peran:** admin bisa kasih nama perangkat; viewer cuma bisa lihat dan scan ulang. Tambah, hapus, ganti peran dan
+  reset password pakai `wifiwho users` di komputer ini. Perubahan langsung berlaku, juga untuk yang sedang login.
+- **Disimpan lokal:** `users.json` (cuma hash, cuma bisa dibaca user kamu) dan `audit.log` di folder config.
+  Pasang `pip install "whos-on-my-wifi[argon2]"` untuk hash argon2id; kalau nggak, pakai scrypt.
+- **Tetap lokal:** dashboard tetap cuma dengar di `127.0.0.1`. Untuk membukanya dari komputer lain, pakai SSH
+  tunnel (`ssh -L 8787:127.0.0.1:8787 kamu@komputer-itu`).
+- **Sesi** berakhir setelah 2 jam nggak dipakai atau total 12 jam, dan waktu dashboard di-restart.
+
 ## Pemakaian per perangkat (MikroTik)
 
 Komputer di WiFi nggak bisa lihat trafik perangkat lain, dan tool ini nggak bakal pura-pura bisa.
@@ -209,8 +228,10 @@ Set sekali pakai `WHOSONMYWIFI_AI=ollama`. Pilih model pakai `--ai-model` atau `
   opsional (yang nggak pernah dapat MAC atau IP lengkap).
 - **Dicek di tiap push:** tes di Ubuntu, macOS dan Windows, scan kode CodeQL, audit dependensi (`pip-audit`,
   `npm audit`), scan rahasia dan lint keamanan.
-- Login mode bisnis sedang direncanakan (lihat [roadmap](docs/ROADMAP.md#bahasa-indonesia)); password-nya nanti
-  di-hash dan cuma disimpan di komputer kamu.
+- **Login opsional (mode bisnis).** Akun cuma disimpan di komputer ini. Password disimpan sebagai hash scrypt
+  (dari library standar Python), atau argon2id kalau extra `argon2` dipasang; nggak pernah sebagai teks biasa.
+  Bcrypt nggak dipakai karena butuh paket tambahan di tiap instalasi. Lima kali salah mengunci akun itu lima menit,
+  dan tiap login dan perubahan dicatat di log audit lokal.
 
 Apa saja yang dicek, hasilnya, dan cara melapor masalah secara privat: [SECURITY.md](SECURITY.md#bahasa-indonesia).
 Ini bukan janji bebas bug; kalau kamu nemu, tolong laporkan.

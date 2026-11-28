@@ -19,7 +19,7 @@ from .oui import normalize_mac
 from .render import Style, render_evidence, render_summary, render_table, supports_color
 from .store import Store
 
-COMMANDS = ("scan", "web", "watch", "monitor", "history", "report", "known", "speedtest", "update-oui", "plugins")
+COMMANDS = ("scan", "web", "watch", "monitor", "history", "report", "known", "users", "speedtest", "update-oui", "plugins")
 
 
 def _ranged(kind, lo, hi, zero_ok: bool = False):
@@ -93,6 +93,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     w.add_argument("--no-open", action="store_true", help="don't open the browser automatically")
     w.add_argument("--notify", action="store_true", help="desktop notification when a new device joins")
+    w.add_argument("--business", action="store_true", help="require a login (accounts from `wifiwho users add`)")
 
     wa = sub.add_parser("watch", parents=[common], help="keep scanning and alert when a new device joins")
     _add_scan_args(wa)
@@ -126,6 +127,13 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("--history", action="store_true", help="only show past results, don't run a test")
     sp.add_argument("--seconds", type=_ranged(float, 0.2, 60), default=6.0, help="download time budget in seconds (default 6)")
     sp.add_argument("--json", action="store_true", help="print the result as JSON")
+
+    us = sub.add_parser("users", parents=[common], help="accounts for the business-mode dashboard login")
+    us.add_argument("action", choices=["list", "add", "remove", "passwd", "role", "audit"])
+    us.add_argument("name", nargs="?", help="user name (lowercase letters, digits, . _ -)")
+    us.add_argument("--role", choices=["admin", "viewer"], help="admin can name devices; viewer only looks")
+    us.add_argument("--password-stdin", action="store_true", help="read the password from the first line of stdin")
+    us.add_argument("--limit", type=_ranged(int, 1, 10000), default=50, help="audit: how many recent entries")
 
     k = sub.add_parser("known", parents=[common], help="label the devices you recognize")
     ksub = k.add_subparsers(dest="kcmd")
@@ -286,12 +294,25 @@ def cmd_web(args, t: T) -> int:
             if args.notify:
                 notify(APP_NAME, line)
 
-    dash = Dashboard(scan, store, args.lang if args.lang_explicit else None, interval=args.interval, on_new=on_new)
+    users = None
+    if args.business:
+        from .auth import UserStore, audit, users_path
+
+        try:
+            users = UserStore()
+        except ValueError:
+            raise SystemExit(t("users_file_bad", path=str(users_path()))) from None
+        if not users.admins():
+            raise SystemExit(t("business_no_admin"))
+        audit("dashboard_started", client="local", port=args.port)
+    dash = Dashboard(scan, store, args.lang if args.lang_explicit else None, interval=args.interval, on_new=on_new, users=users)
     try:
         httpd, url = serve(dash, port=args.port, open_browser=not args.no_open)
     except OSError as exc:
         raise SystemExit(f"port {args.port}: {exc}") from exc
     print(t("dashboard_at", url=url))
+    if users is not None:
+        print(t("business_on", n=len(users.users)))
     try:
         httpd.serve_forever()
     except KeyboardInterrupt:
@@ -582,6 +603,72 @@ def cmd_known(args, t: T) -> int:
     return 0
 
 
+def _read_new_password(args, t: T) -> str:
+    if args.password_stdin:
+        return sys.stdin.readline().rstrip("\r\n")
+    first = getpass.getpass(t("user_pw_prompt", name=args.name))
+    if getpass.getpass(t("user_pw_again")) != first:
+        raise SystemExit(t("user_pw_mismatch"))
+    return first
+
+
+def cmd_users(args, t: T) -> int:
+    from .auth import AuthError, UserStore, audit, read_audit, users_path
+
+    try:
+        users = UserStore()
+    except ValueError:
+        print(t("users_file_bad", path=str(users_path())), file=sys.stderr)
+        return 1
+    try:
+        if args.action == "list":
+            if not users.users:
+                print(t("user_none"))
+            for name, u in sorted(users.users.items()):
+                print(f"{name:20} {u['role']:7} {time.strftime('%Y-%m-%d', time.localtime(u.get('created') or 0))}")
+            return 0
+        if args.action == "audit":
+            for r in read_audit(args.limit):
+                when = time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(r.get("at", 0)))
+                rest = " ".join(
+                    f"{k}={safe_text(str(v), 80)}" for k, v in r.items() if k not in ("at", "event", "user", "client")
+                )
+                print(f"{when}  {safe_text(str(r.get('event', '')), 40):18} {safe_text(str(r.get('user', '')), 32):14} {rest}")
+            return 0
+        if not args.name:
+            print(t("user_need_name"), file=sys.stderr)
+            return 2
+        if args.action == "add":
+            name = users.add(args.name, _read_new_password(args, t), args.role or "viewer")
+            users.save()
+            audit("user_added", name, "cli", role=args.role or "viewer")
+            print(t("user_added", name=name, role=args.role or "viewer"))
+        elif args.action == "remove":
+            users.remove(args.name)
+            users.save()
+            audit("user_removed", args.name.lower(), "cli")
+            print(t("user_removed", name=args.name.lower()))
+        elif args.action == "passwd":
+            if args.name.lower() not in users.users:
+                raise AuthError("user_unknown", name=args.name.lower())
+            users.set_password(args.name, _read_new_password(args, t))
+            users.save()
+            audit("user_password_changed", args.name.lower(), "cli")
+            print(t("user_pw_changed", name=args.name.lower()))
+        elif args.action == "role":
+            if not args.role:
+                print(t("user_need_role"), file=sys.stderr)
+                return 2
+            users.set_role(args.name, args.role)
+            users.save()
+            audit("user_role_changed", args.name.lower(), "cli", role=args.role)
+            print(t("user_role_changed", name=args.name.lower(), role=args.role))
+    except AuthError as exc:
+        print(t(exc.key, **exc.kw), file=sys.stderr)
+        return 1
+    return 0
+
+
 def cmd_update_oui(args, t: T) -> int:
     from .oui import update_oui
 
@@ -629,6 +716,7 @@ def main(argv: list[str] | None = None) -> int:
         "history": cmd_history,
         "report": cmd_report,
         "known": cmd_known,
+        "users": cmd_users,
         "speedtest": cmd_speedtest,
         "update-oui": cmd_update_oui,
         "plugins": cmd_plugins,
