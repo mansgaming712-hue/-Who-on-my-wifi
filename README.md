@@ -100,6 +100,29 @@ Everything it shows comes from somewhere you can check in the dashboard's detail
 - **Type:** points from the [fingerprint rules](src/whosonmywifi/data/fingerprints.json) for the name, open ports and vendor. Several hints that agree make it *sure*, one name or port hint *likely*, vendor only or a close call *a guess*. Otherwise "Unknown".
 - **Traffic:** your MikroTik router, measured over a few seconds. Without one it says "Unavailable" and never estimates.
 
+## Always-on monitoring (office and up)
+
+`wifiwho monitor` runs 24/7 on one computer per site, keeps a scan history and sends alerts when a device
+joins, drops off or comes back after days away.
+
+```bash
+wifiwho monitor --init          # writes monitor.ini to edit
+wifiwho monitor --test-alert    # one test message to every channel
+wifiwho monitor                 # scan every 5 minutes, forever
+wifiwho monitor --once          # one scan, for cron or a systemd timer
+wifiwho history events          # what happened (also: devices, scans, --json)
+```
+
+- **Authorisation first.** The config names the site's network and must say `authorized = yes`, with who
+  approved it. The monitor refuses to run until then, and refuses on any other network than the one named.
+- **Alerts** go to Telegram, email (SMTP) or a JSON webhook (Slack, Teams, Mattermost, n8n), in English or
+  Bahasa Indonesia. Webhooks can be signed with HMAC-SHA256.
+- **Secrets never go in the config file.** Bot token, SMTP password, webhook secret and router password come
+  from environment variables, and the config is rejected if it contains one.
+- **History** is a local SQLite file, pruned after 90 days by default. Traffic columns stay empty unless a router
+  measured them.
+- An alert carries the device's name, IP and MAC to the channel you chose, so those details reach that service.
+
 ## Traffic per device (MikroTik)
 
 A computer on WiFi can't see other devices' traffic, and this tool won't pretend it can.

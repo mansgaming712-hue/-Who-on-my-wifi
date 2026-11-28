@@ -32,7 +32,7 @@ Bahasa Indonesia.
 
 ```
 src/whosonmywifi/
-  cli.py          argparse entry point: scan (default), web, watch, report, known, update-oui, plugins
+  cli.py          argparse entry point: scan (default), web, watch, monitor, history, report, known, speedtest, update-oui, plugins
   netinfo.py      local IP, prefix, gateway; HOME_RANGES; clamp to /24
   discover.py     ping + UDP poke sweep, ARP table parsers (Linux/macOS/Windows), reverse DNS, port check
   mdns.py         tiny unicast mDNS PTR lookup (names like "Ayu-MacBook-Air")
@@ -48,6 +48,10 @@ src/whosonmywifi/
   report.py       WiFi Report Card SVG, post and --story sizes (privacy-safe), and the A-F grade
   glyphs.py       line icons shared by the report card (same paths as the dashboard's GLYPH)
   speedtest.py    `speedtest` command: download/upload/ping against one server, local history
+  config.py       monitor.ini (configparser): [site] authorisation record, alerts, router, history; no secrets
+  history.py      SQLite history: scans, sightings, devices, events (traffic NULL unless a router measured it)
+  alerts.py       Telegram / email (SMTP) / JSON webhook channels; secrets only from env vars
+  monitor.py      `monitor` command: scheduled scans, PresenceTracker, events, alert delivery
   web.py          ThreadingHTTPServer dashboard + JSON API
   demo.py         13 fake devices for --demo, screenshots and the promo video
   i18n.py         STRINGS (en/id), detect_lang(), T translator

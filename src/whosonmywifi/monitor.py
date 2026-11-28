@@ -1,0 +1,157 @@
+"""Always-on monitor: scheduled scans, history, and alerts for new, offline and returning devices.
+
+Run with ``wifiwho monitor --config monitor.ini`` (forever) or ``--once`` from cron or a systemd timer.
+It scans only the network this computer is on, and only when the config's [site] section authorises it.
+"""
+
+from __future__ import annotations
+
+import time
+from dataclasses import dataclass, field
+from typing import Callable
+
+from .alerts import Channel, deliver
+from .config import MonitorConfig
+from .history import Event, History
+from .i18n import T
+from .models import Device, ScanResult
+
+
+class PresenceTracker:
+    """Notices when a watched device drops off the network and when it comes back.
+
+    A device counts as offline only after ``misses`` scans in a row without it, so one lost ping isn't an alarm.
+    """
+
+    def __init__(self, misses: int = 2):
+        self.misses = misses
+        self.missed: dict[str, int] = {}
+        self.offline: set[str] = set()
+        self.ever_seen: set[str] = set()
+
+    def update(self, present: set[str], watched: set[str]) -> tuple[list[str], list[str]]:
+        went, back = [], []
+        for key in sorted(watched):
+            if key in present:
+                self.missed[key] = 0
+                if key in self.offline:
+                    self.offline.discard(key)
+                    back.append(key)
+                self.ever_seen.add(key)
+            elif key in self.ever_seen and key not in self.offline:
+                self.missed[key] = self.missed.get(key, 0) + 1
+                if self.missed[key] >= self.misses:
+                    self.offline.add(key)
+                    went.append(key)
+        return went, back
+
+
+def _key(d: Device) -> str:
+    return (d.mac or d.ip).lower()
+
+
+def _name(d: Device, t: T) -> str:
+    return d.display_name or d.vendor or t("t_unknown")
+
+
+@dataclass
+class Monitor:
+    cfg: MonitorConfig
+    scan_fn: Callable[[], ScanResult]
+    history: History
+    channels: list[Channel] = field(default_factory=list)
+    known: Callable[[], dict[str, str]] = dict  # mac -> label, read fresh each scan
+    log: Callable[[str], None] = print
+    demo: bool = False
+
+    def __post_init__(self):
+        self.t = T(self.cfg.language)
+        self.presence = PresenceTracker(self.cfg.offline_after)
+        self.last: dict[str, Device] = {}
+        self.scans = 0
+
+    # one cycle ---------------------------------------------------------------
+    def detect(self, res: ScanResult) -> list[Event]:
+        site = self.cfg.site.name
+        events: list[Event] = []
+        now = time.time()
+        for d in res.devices:
+            if d.is_new and self.cfg.on_new:
+                detail = f"{self.t.type_label(d.device_type)}" + ("?" if d.type_confidence == "low" else "")
+                events.append(Event("new", _key(d), d.ip, _name(d, self.t), detail, now, site))
+            elif d.back_after_days:
+                events.append(Event("back", _key(d), d.ip, _name(d, self.t), str(d.back_after_days), now, site))
+        if self.cfg.on_offline != "no":
+            present = {_key(d) for d in res.devices}
+            known = {k.lower(): v for k, v in self.known().items()}
+            watched = set(known) if self.cfg.on_offline == "known" else present | set(self.presence.ever_seen)
+            went, back = self.presence.update(present, watched)
+            by_key = {_key(d): d for d in res.devices}
+            for key in went:
+                last = self.last.get(key)
+                events.append(
+                    Event(
+                        "offline",
+                        key,
+                        last.ip if last else "",
+                        known.get(key) or (last and _name(last, self.t)) or key,
+                        "",
+                        now,
+                        site,
+                    )
+                )
+            for key in back:
+                d = by_key[key]
+                events.append(Event("online", key, d.ip, known.get(key) or _name(d, self.t), "", now, site))
+        self.last.update({_key(d): d for d in res.devices})
+        return events
+
+    def message(self, events: list[Event], network: str) -> tuple[str, str]:
+        t, site = self.t, self.cfg.site.name
+        counts = {k: sum(1 for e in events if e.kind == k) for k in ("new", "offline", "online", "back")}
+        parts = [t(f"alert_{k}", n=n) for k, n in counts.items() if n]
+        subject = ("[DEMO] " if self.demo else "") + f"{site}: " + ", ".join(parts)
+        lines = []
+        for e in events:
+            bits = [t(f"ev_{e.kind}"), e.name]
+            if e.kind == "back":
+                bits.append(t("ev_days", days=e.detail))
+            elif e.detail:
+                bits.append(e.detail)
+            bits += [x for x in (e.ip, e.mac if ":" in e.mac else "") if x]
+            lines.append(" · ".join(bits))
+        lines += ["", t("alert_footer", net=network, when=time.strftime("%Y-%m-%d %H:%M"))]
+        return subject, "\n".join(lines)
+
+    def run_once(self) -> list[Event]:
+        res = self.scan_fn()
+        self.history.record_scan(self.cfg.site.name, res)
+        events = [self.history.add_event(e) for e in self.detect(res)]
+        self.scans += 1
+        self.log(self.t("mon_scan_line", when=time.strftime("%H:%M:%S"), n=len(res.devices), events=len(events)))
+        if events and self.channels:
+            subject, text = self.message(events, res.network)
+            payload = {
+                "site": self.cfg.site.name,
+                "network": res.network,
+                "demo": res.demo,
+                "events": [e.to_dict() for e in events],
+            }
+            ok, failed = deliver(self.channels, subject, text, payload)
+            self.history.mark_delivered([e.id for e in events if e.id is not None], ok)
+            for name in ok:
+                self.log(self.t("alert_sent", channel=name))
+            for name, err in failed.items():
+                self.log(self.t("alert_failed", channel=name, err=err))
+        if self.scans % 50 == 1:
+            self.history.prune(self.cfg.retain_days)
+        return events
+
+    def run_forever(self, sleep: Callable[[float], None] = time.sleep) -> None:
+        while True:
+            started = time.time()
+            try:
+                self.run_once()
+            except Exception as exc:  # a failed scan is logged; the monitor keeps going
+                self.log(self.t("mon_scan_failed", err=exc))
+            sleep(max(5.0, self.cfg.interval - (time.time() - started)))

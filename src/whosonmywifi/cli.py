@@ -14,11 +14,12 @@ import time
 from . import APP_NAME, __version__
 from .i18n import T, detect_lang
 from .models import ScanResult
+from .monitor import PresenceTracker
 from .oui import normalize_mac
 from .render import Style, render_summary, render_table, supports_color
 from .store import Store
 
-COMMANDS = ("scan", "web", "watch", "report", "known", "speedtest", "update-oui", "plugins")
+COMMANDS = ("scan", "web", "watch", "monitor", "history", "report", "known", "speedtest", "update-oui", "plugins")
 
 
 def _add_scan_args(p: argparse.ArgumentParser) -> None:
@@ -79,6 +80,19 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="also alert when a labeled device (e.g. your CCTV) drops off the network, and when it's back",
     )
+
+    mo = sub.add_parser("monitor", parents=[common], help="always-on monitoring with history and alerts (needs a config)")
+    mo.add_argument("--config", metavar="FILE", help="config file (default: monitor.ini in the app's config folder)")
+    mo.add_argument("--init", action="store_true", help="write a sample config to edit, then exit")
+    mo.add_argument("--once", action="store_true", help="scan once and exit (for cron or a systemd timer)")
+    mo.add_argument("--test-alert", action="store_true", help="send one test message to every configured channel")
+    mo.add_argument("--demo", action="store_true", help="use fake demo devices instead of scanning")
+
+    hi = sub.add_parser("history", parents=[common], help="devices and events recorded by the monitor")
+    hi.add_argument("what", nargs="?", choices=["devices", "events", "scans"], default="events")
+    hi.add_argument("--config", metavar="FILE", help="read the history path from this config")
+    hi.add_argument("--days", type=float, default=7, help="how far back for events and scans (default 7)")
+    hi.add_argument("--json", action="store_true", help="print JSON")
 
     rp = sub.add_parser("report", parents=[common], help="make a shareable WiFi Report Card (SVG)")
     _add_scan_args(rp)
@@ -196,35 +210,6 @@ def notify(title: str, body: str) -> None:
         pass
 
 
-class PresenceTracker:
-    """Notices when a watched device drops off the network and when it comes back.
-
-    A device counts as offline only after ``misses`` scans in a row without it, so one lost ping isn't an alarm.
-    """
-
-    def __init__(self, misses: int = 2):
-        self.misses = misses
-        self.missed: dict[str, int] = {}
-        self.offline: set[str] = set()
-        self.ever_seen: set[str] = set()
-
-    def update(self, present: set[str], watched: set[str]) -> tuple[list[str], list[str]]:
-        went, back = [], []
-        for key in sorted(watched):
-            if key in present:
-                self.missed[key] = 0
-                if key in self.offline:
-                    self.offline.discard(key)
-                    back.append(key)
-                self.ever_seen.add(key)
-            elif key in self.ever_seen and key not in self.offline:
-                self.missed[key] = self.missed.get(key, 0) + 1
-                if self.missed[key] >= self.misses:
-                    self.offline.add(key)
-                    went.append(key)
-        return went, back
-
-
 def _new_device_line(d, t: T) -> str:
     name = d.display_name or d.vendor or t("t_unknown")
     return f"{name} · {d.ip} · {t.type_label(d.device_type)} · {d.mac}"
@@ -319,6 +304,162 @@ def cmd_watch(args, t: T) -> int:
             time.sleep(max(10, args.interval))
     except KeyboardInterrupt:
         return 0
+
+
+def _load_config(args, t: T):
+    from pathlib import Path
+
+    from . import config as cfgmod
+
+    path = Path(args.config).expanduser() if getattr(args, "config", None) else cfgmod.default_path()
+    try:
+        return path, cfgmod.load(path)
+    except cfgmod.ConfigError as exc:
+        hint = "" if path.exists() else "\n" + t("cfg_missing", path=path)
+        raise SystemExit(t("cfg_error", path=path, err=exc) + hint) from None
+
+
+def _monitor_scanner(cfg, t: T, store: Store, demo: bool):
+    if demo:
+        from .demo import demo_result
+
+        return lambda: demo_result(cfg.language)
+    from . import config as cfgmod
+    from . import netinfo
+    from .scan import ScanOptions, run_scan
+
+    local = netinfo.detect()
+    if local is None:
+        raise SystemExit(t("no_network"))
+    if not netinfo.is_home_range(local.network):
+        raise SystemExit(t("not_private", net=local.cidr))
+    problem = cfgmod.check_authorized(cfg, local.cidr)
+    if problem:
+        raise SystemExit(t(problem, path=cfg.path, net=local.cidr, expected=cfg.site.network))
+    router = None
+    if cfg.router.host:
+        from .routers import get
+
+        password = os.environ.get(cfgmod.SECRET_ENV["router"])
+        if password is None:
+            raise SystemExit(t("cfg_router_password", env=cfgmod.SECRET_ENV["router"]))
+        r = cfg.router
+        router = get(r.type)(
+            r.host, r.user, password, port=r.port, ssl=r.ssl, insecure=r.insecure, interface=None, lan=local.network
+        )
+    opts = ScanOptions(
+        ports=cfg.ports,
+        names=cfg.names,
+        upnp=cfg.upnp,
+        router=router,
+        router_sample=cfg.router.sample,
+        lang=cfg.language,
+    )
+    return lambda: run_scan(opts, store, local)
+
+
+def cmd_monitor(args, t: T) -> int:
+    from pathlib import Path
+
+    from . import alerts
+    from . import config as cfgmod
+    from .history import History
+    from .monitor import Monitor
+
+    if args.init:
+        path = Path(args.config).expanduser() if args.config else cfgmod.default_path()
+        if not cfgmod.write_sample(path):
+            print(t("cfg_exists", path=path), file=sys.stderr)
+            return 1
+        print(t("cfg_written", path=path))
+        return 0
+    path, cfg = _load_config(args, t)
+    t = T(cfg.language)
+    channels, problems = alerts.channels_from_config(cfg)
+    for p in problems:
+        print(t("alert_missing_secret", what=p), file=sys.stderr)
+    if args.test_alert:
+        if not channels:
+            print(t("alert_none"), file=sys.stderr)
+            return 1
+        ok, failed = alerts.deliver(
+            channels, t("alert_test_subject", site=cfg.site.name), t("alert_test", site=cfg.site.name), {"test": True}
+        )
+        for name in ok:
+            print(t("alert_sent", channel=name))
+        for name, err in failed.items():
+            print(t("alert_failed", channel=name, err=err), file=sys.stderr)
+        return 0 if not failed else 1
+    # Demo runs keep their own files, so fake devices never mix into a real site's history.
+    db = cfg.history_file()
+    if args.demo:
+        db = db.with_name(db.stem + "-demo" + db.suffix)
+    store = Store(db.with_suffix(".state.json")) if args.demo else Store()
+    scan = _monitor_scanner(cfg, t, store, args.demo)
+    hist = History(db)
+
+    def log(line: str) -> None:
+        print(line, flush=True)
+
+    mon = Monitor(cfg, scan, hist, channels, known=lambda: store.known, log=log, demo=args.demo)
+    names = ", ".join(c.name for c in channels) or t("mon_no_channels")
+    print(t("mon_started", site=cfg.site.name, net=cfg.site.network or "-", secs=cfg.interval, channels=names))
+    if args.demo:
+        print(t("demo_note"))
+    if args.once or args.demo:
+        mon.run_once()
+        return 0
+    try:
+        mon.run_forever()
+    except KeyboardInterrupt:
+        pass
+    return 0
+
+
+def cmd_history(args, t: T) -> int:
+    from pathlib import Path
+
+    from . import config as cfgmod
+    from .history import History
+
+    if args.config or cfgmod.default_path().exists():
+        _, cfg = _load_config(args, t)
+        db = cfg.history_file()
+    else:
+        db = cfgmod.MonitorConfig().history_file()
+    if not Path(db).exists():
+        print(t("hist_empty"))
+        return 0
+    hist = History(db)
+    since = time.time() - args.days * 86400
+    if args.what == "devices":
+        rows = hist.devices()
+    elif args.what == "scans":
+        rows = hist.scans(since)
+    else:
+        rows = [e.to_dict() for e in hist.events(since)]
+    if args.json:
+        print(json.dumps(rows, indent=2, ensure_ascii=False))
+        return 0
+    if not rows:
+        print(t("hist_empty"))
+        return 0
+
+    def stamp(ts) -> str:
+        return time.strftime("%Y-%m-%d %H:%M", time.localtime(float(ts)))
+
+    for r in rows:
+        if args.what == "devices":
+            print(
+                f"{stamp(r['first_seen'])} → {stamp(r['last_seen'])}  {r['mac']:17}  {r['last_ip']:15}  {r['last_name'] or r['vendor'] or '-'}"
+            )
+        elif args.what == "scans":
+            demo = "  [demo]" if r["demo"] else ""
+            print(f"{stamp(r['started'])}  {r['site']}  {r['network']}  {t('hist_scan_devices', n=r['devices'])}{demo}")
+        else:
+            sent = f"  → {r['delivered']}" if r["delivered"] else ""
+            print(f"{stamp(r['ts'])}  {t('ev_' + r['kind']):<14} {r['name'] or '-'}  {r['ip']}  {r['mac']}{sent}")
+    return 0
 
 
 def cmd_report(args, t: T) -> int:
@@ -437,6 +578,8 @@ def main(argv: list[str] | None = None) -> int:
         "scan": cmd_scan,
         "web": cmd_web,
         "watch": cmd_watch,
+        "monitor": cmd_monitor,
+        "history": cmd_history,
         "report": cmd_report,
         "known": cmd_known,
         "speedtest": cmd_speedtest,

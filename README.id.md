@@ -100,6 +100,29 @@ Semua yang ditampilkan ada sumbernya, dan bisa kamu cek di panel detail dashboar
 - **Jenis:** poin dari [aturan fingerprint](src/whosonmywifi/data/fingerprints.json) untuk nama, port terbuka dan merek. Beberapa petunjuk yang cocok jadi *yakin*, satu petunjuk nama atau port *kemungkinan*, cuma merek atau skornya mepet *tebakan*. Selain itu "Nggak dikenal".
 - **Pemakaian:** dari router MikroTik kamu, diukur beberapa detik. Tanpa itu ditulis "Nggak tersedia" dan nggak pernah dikira-kira.
 
+## Pemantauan nonstop (kantor ke atas)
+
+`wifiwho monitor` jalan 24 jam di satu komputer per lokasi, nyimpen riwayat scan, dan ngirim notifikasi kalau
+ada perangkat masuk, hilang, atau muncul lagi setelah berhari-hari.
+
+```bash
+wifiwho monitor --init          # nulis monitor.ini buat diedit
+wifiwho monitor --test-alert    # satu pesan tes ke tiap saluran
+wifiwho monitor                 # scan tiap 5 menit, terus-terusan
+wifiwho monitor --once          # sekali scan, buat cron atau systemd timer
+wifiwho history events          # apa aja yang terjadi (juga: devices, scans, --json)
+```
+
+- **Izin dulu.** Config-nya harus nyebut jaringan lokasi itu dan `authorized = yes`, plus siapa yang ngizinin.
+  Sebelum itu monitor nolak jalan, dan nolak juga di jaringan selain yang disebut.
+- **Notifikasi** lewat Telegram, email (SMTP) atau webhook JSON (Slack, Teams, Mattermost, n8n), dalam Bahasa
+  Inggris atau Indonesia. Webhook bisa ditandatangani pakai HMAC-SHA256.
+- **Rahasia nggak pernah ditaruh di file config.** Token bot, password SMTP, secret webhook dan password router
+  diambil dari environment variable, dan config ditolak kalau isinya ada rahasia.
+- **Riwayat** disimpan di file SQLite lokal, dihapus otomatis setelah 90 hari (bisa diatur). Kolom pemakaian tetap
+  kosong kalau nggak diukur router.
+- Notifikasi bawa nama, IP dan MAC perangkat ke saluran yang kamu pilih, jadi data itu sampai ke layanan tersebut.
+
 ## Pemakaian per perangkat (MikroTik)
 
 Komputer di WiFi nggak bisa lihat trafik perangkat lain, dan tool ini nggak bakal pura-pura bisa.
