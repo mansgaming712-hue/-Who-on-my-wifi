@@ -13,7 +13,8 @@ Bahasa Indonesia.
 
 1. **Own network only.** The scan target always comes from `netinfo.detect()`: the network this computer is on,
    private home ranges only (`netinfo.HOME_RANGES`), clamped to a /24 when bigger than `MAX_HOSTS`.
-   Never add an option to scan an arbitrary range or a public IP.
+   Never add an option to scan an arbitrary range or a public IP. The dashboard binds to 127.0.0.1; `--lan` (business
+   mode + HTTPS + this computer's private address) is the only exception. Never bind to 0.0.0.0.
 2. **Look, don't touch.** No attacks, deauth, kicking/blocking devices, ARP spoofing, password guessing, traffic
    interception or sniffing. Router plugins are **read-only**: no command that changes router config.
 3. **No fake numbers.** If something can't be measured (bandwidth without a router plugin), show that it's
@@ -32,10 +33,11 @@ Bahasa Indonesia.
 
 ```
 src/whosonmywifi/
-  cli.py          argparse entry point: scan (default), web, watch, monitor, history, report, known, users, speedtest, update-oui, plugins
+  cli.py          argparse entry point: scan (default), web, watch, monitor, history, report, known, rooms, users, path, speedtest, update-oui, plugins
   netinfo.py      local IP, prefix, gateway; HOME_RANGES; clamp to /24
   discover.py     ping + UDP poke sweep, ARP table parsers (Linux/macOS/Windows), reverse DNS, port check
   mdns.py         tiny unicast mDNS PTR lookup (names like "Ayu-MacBook-Air")
+  netpath.py      opt-in path to the internet: traceroute/tracepath/tracert parsers, at most 4 hops, hop kinds
   netbios.py      NetBIOS node-status name lookup (Windows PCs), UDP 137, reply must come from the same IP
   ssdp.py         one UPnP M-SEARCH on the local network; friendly name + model from the device's own description
   oui.py          MAC helpers, vendor lookup from data/oui.tsv.gz, randomized-MAC detection
@@ -52,7 +54,7 @@ src/whosonmywifi/
   history.py      SQLite history: scans, sightings, devices, events (traffic NULL unless a router measured it)
   alerts.py       Telegram / email (SMTP) / JSON webhook channels; secrets only from env vars
   monitor.py      `monitor` command: scheduled scans, PresenceTracker, events, alert delivery
-  web.py          ThreadingHTTPServer dashboard + JSON API (login checks when --business)
+  web.py          ThreadingHTTPServer dashboard + JSON API (login checks when --business; lan_server() = --lan, HTTPS only)
   auth.py         business mode: local accounts (scrypt, or argon2id if installed), sessions, lockout, audit log
   demo.py         13 fake devices for --demo, screenshots and the promo video
   i18n.py         STRINGS (en/id), detect_lang(), T translator

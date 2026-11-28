@@ -28,24 +28,25 @@ estimated.
 - Speed test with history, WiFi Report Card, Dockerfile.
 - Business mode: local accounts (admin, viewer), hashed passwords, sign-in lockout, audit log (`users`,
   `web --business`). Home mode stays login-free.
+- Dashboard from another computer: business mode with HTTPS and your own certificate (`web --lan`).
+- New dashboard: overview, sortable device table, light and dark modes, phone and desktop.
+- Path to the internet: this computer, router, modem/ONT and the ISP's first hops with times, from traceroute.
+- Kos preset: rooms, rooms online and traffic per room from the router (`web --preset kos`, `rooms`).
+- Ping time per device on every scan; History view with devices online, router uptime and ping, and uptime per
+  device from the monitor's history.
 
 ### Next
 
 1. **ONT lease plugins:** read-only plugins for common fibre ONTs (Huawei, ZTE, FiberHome). Their web pages
    differ per ISP firmware and have no documented API, so each one needs pages captured from a real ONT first.
    Samples are welcome in an issue (with addresses and MACs removed).
-2. **Reaching the dashboard from another computer:** only with business mode on and HTTPS with your own
-   certificate. Until then, use an SSH tunnel.
-3. **New interface:** device list and cards with clear status, a topology view
-   (internet, ONT, router, access points and switches, devices) built from real data (traceroute hops, LLDP and
-   SNMP where the gear supports it), light and dark modes, phone and desktop.
-4. **Kos preset:** the owner names rooms and assigns devices to them, then sees which rooms are online and, with
-   router access, traffic totals per room. Counts and volumes only, never what anyone is doing.
-5. **Uptime and latency monitoring:** ping and port checks with history and charts, per device and per site.
+2. **Multi-site:** lightweight agents at each site report to a central server (token auth, login required).
+3. **Topology below the router:** which access point or switch port each device is on, from LLDP and SNMP where
+   the gear supports it.
+4. **Port checks and alerts on latency:** a device or service that stops answering, or gets slow, raises an alert.
 
 ### Planned
 
-- Multi-site: lightweight agents at each site report to a central server (token auth, login required).
 - SNMP v2c/v3 polling (read-only) for interface counters, uptime and LLDP neighbours.
 - Syslog intake and SIEM export (JSON lines, CEF, syslog).
 - PDF and CSV audit reports.
@@ -84,24 +85,25 @@ nggak pernah menyerang atau memutus perangkat, router cuma dibaca, dan angka yan
 - Tes kecepatan dengan riwayat, Rapor WiFi, Dockerfile.
 - Mode bisnis: akun lokal (admin, viewer), password di-hash, akun dikunci setelah salah berkali-kali, log audit
   (`users`, `web --business`). Mode rumah tetap tanpa login.
+- Dashboard dari komputer lain: mode bisnis dengan HTTPS dan sertifikat sendiri (`web --lan`).
+- Dashboard baru: ringkasan, tabel perangkat yang bisa diurutkan, mode terang dan gelap, HP dan desktop.
+- Jalur ke internet: komputer ini, router, modem/ONT dan hop pertama ISP beserta waktunya, dari traceroute.
+- Preset kos: kamar, kamar yang online dan pemakaian per kamar dari router (`web --preset kos`, `rooms`).
+- Waktu ping tiap perangkat di tiap scan; tampilan Riwayat dengan perangkat online, uptime dan ping router, dan
+  uptime tiap perangkat dari riwayat monitor.
 
 ### Berikutnya
 
 1. **Plugin lease ONT:** plugin baca-saja untuk ONT fiber yang umum (Huawei, ZTE, FiberHome). Halaman web-nya
    beda-beda per firmware ISP dan nggak punya API resmi, jadi tiap plugin butuh contoh halaman dari ONT asli dulu.
    Contohnya boleh dikirim lewat issue (alamat dan MAC dihapus dulu).
-2. **Buka dashboard dari komputer lain:** cuma dengan mode bisnis nyala dan HTTPS pakai sertifikat kamu sendiri.
-   Sementara itu, pakai SSH tunnel.
-3. **Tampilan baru:** daftar dan kartu perangkat dengan status yang jelas, peta topologi
-   (internet, ONT, router, access point dan switch, perangkat) dari data asli (hop traceroute, LLDP dan SNMP kalau
-   perangkatnya mendukung), mode terang dan gelap, HP dan desktop.
-4. **Preset kos:** pemilik kasih nama kamar dan masukkan perangkat ke kamarnya, lalu lihat kamar mana yang online
-   dan, kalau ada akses router, total pemakaian per kamar. Cuma jumlah dan volume, nggak pernah isi aktivitasnya.
-5. **Pantau uptime dan latency:** cek ping dan port dengan riwayat dan grafik, per perangkat dan per lokasi.
+2. **Multi-lokasi:** agen ringan di tiap lokasi lapor ke server pusat (pakai token, wajib login).
+3. **Topologi di bawah router:** perangkat nyambung ke access point atau port switch mana, dari LLDP dan SNMP kalau
+   perangkatnya mendukung.
+4. **Cek port dan alert latency:** perangkat atau layanan yang berhenti menjawab, atau jadi lambat, memicu alert.
 
 ### Direncanakan
 
-- Multi-lokasi: agen ringan di tiap lokasi lapor ke server pusat (pakai token, wajib login).
 - Polling SNMP v2c/v3 (cuma baca) untuk counter interface, uptime dan tetangga LLDP.
 - Terima syslog dan ekspor ke SIEM (JSON lines, CEF, syslog).
 - Laporan audit PDF dan CSV.

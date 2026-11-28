@@ -43,7 +43,18 @@ no bugs. Last full review: 2026-11-28.
 
 **Dashboard**
 
-- Listens on `127.0.0.1` only, never on the network. There is no flag to change that.
+- Listens on `127.0.0.1` by default. `--lan` opens it to this computer's own private address, and only together
+  with business mode and HTTPS (your own certificate and key, TLS 1.2 or newer). Without all of them, or on a
+  public address, it refuses to start. There is no option to listen on every interface. *Tests:* `test_lan.py`.
+- With `--lan`: the session cookie is also `Secure`; the `Host` header must be the LAN address; at most 64
+  connections are handled at once, and a connection that stalls (also during the TLS handshake) is closed after
+  30 seconds, so one slow client can't block others. The certificate and key are only read, never copied, logged
+  or shown in errors.
+- Path trace (`Trace the path`, `wifiwho path`): runs the system's `traceroute`/`tracepath`/`tracert` with a fixed
+  argument list and a fixed target, at most 4 hops, one at a time, at most every 20 seconds, with a 30-second
+  timeout. Only hop numbers, IPv4 addresses and times are read from its output. *Tests:* `test_netpath.py`.
+- Rooms: only admins can set them (checked on the server), the MAC is validated, room names are cleaned and cut to
+  40 characters, also when the state file is edited by hand. *Tests:* `test_rooms_history.py`.
 - Checks the `Host` header (blocks DNS-rebinding attacks from websites you visit).
 - Every change (POST) needs a random token made at start-up, compared in constant time.
 - Headers: a strict Content-Security-Policy, `frame-ancestors 'none'` and `X-Frame-Options: DENY` (no clickjacking),
@@ -90,7 +101,7 @@ no bugs. Last full review: 2026-11-28.
 - Viewers can't name devices; the server checks the role on every request, not just the page.
 - The audit log records sign-ins, failures, lockouts, sign-outs, renames, rescans and account changes, with time,
   user and client address. Never a password.
-- The dashboard still listens on `127.0.0.1` only, with business mode on too.
+- Business mode alone doesn't open the dashboard to the network; that needs `--lan` with HTTPS (above).
 - At most two password checks run at once, and the session and failure tables have a size limit, so a flood of
   sign-in attempts can't use up memory.
 - *Tests:* `test_auth.py` (35 tests).
@@ -133,10 +144,22 @@ no bugs. Last full review: 2026-11-28.
 - `npm audit` for `promo/`: 0 known vulnerabilities. Manual search of the whole git history for keys, tokens and
   personal email addresses: none found (only placeholder passwords in the MikroTik guide).
 
+**Results of the stage 5 review (dashboard views, rooms, path, history, `--lan`)**
+
+- Fixed: the state file's record of earlier scans wasn't read back after a restart, so every device looked new on
+  the first scan after one (and "went offline" couldn't be detected). Found while adding rooms.
+- Fixed before release: the path view counted documentation addresses as private; hand-edited room names weren't
+  cleaned; with `--lan`, a client that opened a connection and sent nothing could have held the server during the
+  TLS handshake (now done per connection with a timeout, plus a cap on connections).
+- `.gitignore` now keeps out `.env` files, keys, certificates, local databases, accounts and logs, and
+  [`.env.example`](.env.example) lists the settings. The full git history was searched again for keys, tokens,
+  private keys and secret files: none found.
+
 **Known limits and open items**
 
-- Business mode has no two-factor sign-in yet, and no way to reach the dashboard from another computer except an
-  SSH tunnel (planned: HTTPS with your own certificate, opt-in).
+- Business mode has no two-factor sign-in yet. With `--lan`, the lockout is per account and client address, so
+  someone trying from many addresses gets more tries; use long passwords. HSTS isn't sent, so a self-signed
+  certificate can be replaced later without browsers refusing the page.
 - Login lockout is per account and kept in memory, so it resets when the dashboard restarts.
 - The router API on port 8728 sends the login without encryption. Use `--router-ssl` (port 8729) where you can.
 - The Docker image runs as root inside the container so `ping` works without extra setup.
@@ -184,7 +207,18 @@ Review lengkap terakhir: 2026-11-28.
 
 **Dashboard**
 
-- Cuma dengar di `127.0.0.1`, nggak pernah di jaringan. Nggak ada opsi untuk mengubahnya.
+- Secara bawaan cuma dengar di `127.0.0.1`. `--lan` membukanya di alamat privat komputer ini, dan cuma bersama
+  mode bisnis dan HTTPS (sertifikat dan key milikmu sendiri, TLS 1.2 ke atas). Kalau ada yang kurang, atau di alamat
+  publik, nggak mau jalan. Nggak ada opsi untuk dengar di semua interface. *Tes:* `test_lan.py`.
+- Dengan `--lan`: cookie sesi juga `Secure`; header `Host` harus alamat LAN-nya; paling banyak 64 koneksi
+  dilayani sekaligus, dan koneksi yang macet (termasuk waktu handshake TLS) ditutup setelah 30 detik, jadi satu
+  klien lambat nggak bisa menahan yang lain. Sertifikat dan key cuma dibaca, nggak pernah disalin, dicatat atau
+  muncul di pesan error.
+- Lacak jalur (`Lacak jalurnya`, `wifiwho path`): menjalankan `traceroute`/`tracepath`/`tracert` sistem dengan
+  argumen dan tujuan tetap, paling banyak 4 lompatan, satu per satu, paling sering tiap 20 detik, batas waktu 30
+  detik. Dari output-nya cuma nomor lompatan, alamat IPv4 dan waktu yang dibaca. *Tes:* `test_netpath.py`.
+- Kamar: cuma admin yang bisa mengatur (dicek di server), MAC divalidasi, nama kamar dibersihkan dan dipotong 40
+  karakter, juga kalau file state diedit manual. *Tes:* `test_rooms_history.py`.
 - Header `Host` dicek (mencegah serangan DNS rebinding dari website yang kamu buka).
 - Tiap perubahan (POST) butuh token acak yang dibuat waktu start, dibandingkan dengan waktu konstan.
 - Header: Content-Security-Policy ketat, `frame-ancestors 'none'` dan `X-Frame-Options: DENY` (anti clickjacking),
@@ -227,7 +261,7 @@ Review lengkap terakhir: 2026-11-28.
 - Viewer nggak bisa kasih nama perangkat; server mengecek peran di tiap request, bukan cuma di halaman.
 - Log audit mencatat login, gagal login, akun terkunci, keluar, ganti nama, scan ulang dan perubahan akun, dengan
   waktu, user dan alamat klien. Nggak pernah password.
-- Dashboard tetap cuma dengar di `127.0.0.1`, juga waktu mode bisnis nyala.
+- Mode bisnis saja nggak membuka dashboard ke jaringan; untuk itu butuh `--lan` dengan HTTPS (di atas).
 - Paling banyak dua pengecekan password jalan bersamaan, dan tabel sesi dan percobaan gagal ada batas ukurannya,
   jadi banjir percobaan login nggak bisa menghabiskan memori.
 - *Tes:* `test_auth.py` (35 tes).
@@ -270,10 +304,22 @@ Review lengkap terakhir: 2026-11-28.
 - `npm audit` untuk `promo/`: 0 celah yang diketahui. Pencarian manual di seluruh riwayat git untuk key, token dan
   email pribadi: nggak ada (cuma contoh password di panduan MikroTik).
 
+**Hasil review tahap 5 (tampilan dashboard, kamar, jalur, riwayat, `--lan`)**
+
+- Diperbaiki: catatan scan sebelumnya di file state nggak dibaca lagi setelah restart, jadi semua perangkat kelihatan
+  baru di scan pertama sesudahnya (dan "hilang" nggak bisa terdeteksi). Ketemu waktu menambah fitur kamar.
+- Diperbaiki sebelum rilis: tampilan jalur menganggap alamat dokumentasi sebagai privat; nama kamar yang diedit
+  manual belum dibersihkan; dengan `--lan`, klien yang buka koneksi tanpa kirim apa-apa bisa menahan server waktu
+  handshake TLS (sekarang per koneksi dengan batas waktu, plus batas jumlah koneksi).
+- `.gitignore` sekarang menahan file `.env`, key, sertifikat, database lokal, akun dan log, dan
+  [`.env.example`](.env.example) berisi daftar pengaturannya. Seluruh riwayat git dicari lagi untuk key, token,
+  private key dan file rahasia: nggak ada.
+
 **Batasan dan yang belum**
 
-- Mode bisnis belum punya login dua langkah, dan dashboard belum bisa dibuka dari komputer lain kecuali lewat SSH
-  tunnel (direncanakan: HTTPS pakai sertifikat kamu sendiri, opsional).
+- Mode bisnis belum punya login dua langkah. Dengan `--lan`, kunci login per akun dan alamat klien, jadi orang yang
+  mencoba dari banyak alamat dapat lebih banyak percobaan; pakai password panjang. HSTS nggak dikirim, supaya
+  sertifikat self-signed bisa diganti nanti tanpa browser menolak halamannya.
 - Kunci login per akun disimpan di memori, jadi ke-reset waktu dashboard di-restart.
 - API router di port 8728 mengirim login tanpa enkripsi. Pakai `--router-ssl` (port 8729) kalau bisa.
 - Image Docker jalan sebagai root di dalam container supaya `ping` jalan tanpa pengaturan tambahan.

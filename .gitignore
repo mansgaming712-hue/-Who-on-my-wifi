@@ -20,3 +20,30 @@ wifi-report-story*.svg
 promo/node_modules/
 promo/out/
 promo/.remotion/
+
+# Never commit secrets or local state (keep .env.example)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.crt
+*.p12
+*.pfx
+*.jks
+id_rsa*
+id_ed25519*
+# local data: history, accounts, audit log, labels
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+history.sqlite*
+users.json
+state.json
+audit.log
+*.log
+monitor.ini
+router*.ini
+.wifiwho/

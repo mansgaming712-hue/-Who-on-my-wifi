@@ -31,6 +31,7 @@ class Device:
     vendor_class: str = ""  # DHCP option 60 the device sent to the router ("android-dhcp-14", "MSFT 5.0"), if known
     ai_guess: str = ""
     label: str = ""  # user-given name from the "known devices" list
+    room: str = ""  # kos preset: the room this device belongs to, set by the owner
     is_self: bool = False
     is_gateway: bool = False
     randomized_mac: bool = False
@@ -43,6 +44,8 @@ class Device:
     tx_bps: Optional[float] = None  # upload rate (device -> router)
     rx_bytes: Optional[int] = None
     tx_bytes: Optional[int] = None
+    # Round-trip time of this scan's ping, in ms. None when the device didn't answer ping (many phones don't).
+    rtt_ms: Optional[float] = None
     sources: list[str] = field(default_factory=list)
     # Where each fact came from, so anyone can check it: [{"field", "value", "source", "detail", "at"}].
     # Sources: arp, ping, ssdp, router, mdns, netbios, upnp, dns, oui, macbit, rules, ai, tcp, self, route, label.

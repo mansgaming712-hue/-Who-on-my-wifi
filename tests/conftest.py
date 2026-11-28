@@ -23,7 +23,7 @@ def isolated_home(tmp_path, monkeypatch):
 @pytest.fixture
 def fake_network(monkeypatch):
     local = netinfo.LocalNet(ip="192.168.1.10", network=NET, gateway="192.168.1.1")
-    monkeypatch.setattr(discover, "sweep", lambda net, workers=128, timeout_s=1.0: {"192.168.1.1", "192.168.1.22"})
+    monkeypatch.setattr(discover, "sweep", lambda net, workers=128, timeout_s=1.0: {"192.168.1.1": 2.4, "192.168.1.22": None})
     monkeypatch.setattr(
         discover,
         "read_arp_table",

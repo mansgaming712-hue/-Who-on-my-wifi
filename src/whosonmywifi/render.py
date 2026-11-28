@@ -165,7 +165,7 @@ def render_summary(result: ScanResult, t: T, color: bool | None = None) -> str:
     return "\n".join(out)
 
 
-EVIDENCE_ORDER = ("ip", "mac", "vendor", "name", "model", "vendor_class", "type", "ports", "traffic", "role")
+EVIDENCE_ORDER = ("ip", "mac", "vendor", "name", "model", "vendor_class", "type", "ports", "latency", "traffic", "role")
 
 
 def render_evidence(result: ScanResult, t: T, color: bool | None = None) -> str:

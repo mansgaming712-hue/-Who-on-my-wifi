@@ -27,7 +27,13 @@ For every device it prints the IP, the MAC and where each fact came from. Then c
 - [ ] `wifiwho web` opens `http://127.0.0.1:8787`. From another computer or phone, `http://<this computer's IP>:8787`
       does **not** open.
 - [ ] Tapping a device shows its details and "Evidence". Naming a device keeps the name after a rescan.
-- [ ] It works on a phone-sized window and in both languages (`--lang id`).
+- [ ] It works on a phone-sized window and in both languages (`--lang id`), in light and dark themes.
+- [ ] **Path:** press Trace the path. Hop 1 is your router's address. Compare with `traceroute -n example.com`
+      (`tracert -d example.com` on Windows). A hop that shows `*` there shows "No answer" here.
+- [ ] **History:** after `wifiwho monitor` has run for a while, the History view shows the same scan count as
+      `wifiwho history`.
+- [ ] **Rooms:** `wifiwho web --preset kos`, open a device, set a room. It shows in Rooms and in `wifiwho rooms`, and
+      stays after restarting the dashboard.
 
 ### Business mode (optional)
 
@@ -37,6 +43,10 @@ For every device it prints the IP, the MAC and where each fact came from. Then c
 - [ ] `wifiwho users remove <viewer>` while they're signed in: their next refresh goes back to the sign-in page.
 - [ ] `wifiwho users audit` lists the sign-ins and renames, with no passwords.
 - [ ] On a phone-sized window the sign-in page fits without sideways scrolling.
+- [ ] `--lan` without `--business` or without `--tls-cert`/`--tls-key` refuses to start with one clear line.
+- [ ] With a certificate (for example from `mkcert`): `wifiwho web --business --lan --tls-cert cert.pem --tls-key
+      key.pem`. From a phone on the same Wi-Fi, `https://<this computer's IP>:8787` asks to sign in; `http://` does
+      not open.
 
 ### Router (MikroTik, optional)
 
@@ -89,7 +99,14 @@ Untuk tiap perangkat ditampilkan IP, MAC dan asal tiap data. Lalu cocokkan:
 - [ ] `wifiwho web` membuka `http://127.0.0.1:8787`. Dari komputer atau HP lain, `http://<IP komputer ini>:8787`
       **nggak** bisa dibuka.
 - [ ] Klik perangkat menampilkan detail dan "Bukti". Nama yang kamu kasih tetap ada setelah scan ulang.
-- [ ] Jalan di jendela seukuran HP dan di dua bahasa (`--lang id`).
+- [ ] Jalan di jendela seukuran HP dan di dua bahasa (`--lang id`), di tema terang dan gelap.
+- [ ] **Jalur:** tekan Lacak jalurnya. Lompatan 1 adalah alamat router kamu. Bandingkan dengan
+      `traceroute -n example.com` (`tracert -d example.com` di Windows). Lompatan yang di sana `*` di sini tampil
+      "nggak menjawab".
+- [ ] **Riwayat:** setelah `wifiwho monitor` jalan beberapa lama, tampilan Riwayat menunjukkan jumlah scan yang sama
+      dengan `wifiwho history`.
+- [ ] **Kamar:** `wifiwho web --preset kos`, buka satu perangkat, isi kamarnya. Muncul di Kamar dan di
+      `wifiwho rooms`, dan tetap ada setelah dashboard di-restart.
 
 ### Mode bisnis (opsional)
 
@@ -99,6 +116,9 @@ Untuk tiap perangkat ditampilkan IP, MAC dan asal tiap data. Lalu cocokkan:
 - [ ] `wifiwho users remove <viewer>` waktu dia sedang login: begitu halamannya refresh, balik ke halaman masuk.
 - [ ] `wifiwho users audit` menampilkan login dan ganti nama, tanpa password.
 - [ ] Di jendela seukuran HP, halaman masuk muat tanpa geser ke samping.
+- [ ] `--lan` tanpa `--business` atau tanpa `--tls-cert`/`--tls-key` nggak mau jalan, dengan satu baris pesan jelas.
+- [ ] Dengan sertifikat (misalnya dari `mkcert`): `wifiwho web --business --lan --tls-cert cert.pem --tls-key
+      key.pem`. Dari HP di Wi-Fi yang sama, `https://<IP komputer ini>:8787` minta masuk; `http://` nggak kebuka.
 
 ### Router (MikroTik, opsional)
 

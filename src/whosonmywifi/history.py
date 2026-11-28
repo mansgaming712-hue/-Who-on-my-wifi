@@ -6,6 +6,7 @@ query never shows a number that wasn't measured.
 
 from __future__ import annotations
 
+import bisect
 import sqlite3
 import time
 from dataclasses import dataclass
@@ -22,7 +23,8 @@ CREATE TABLE IF NOT EXISTS scans (
     duration REAL NOT NULL,
     devices INTEGER NOT NULL,
     bandwidth_source TEXT NOT NULL DEFAULT '',
-    demo INTEGER NOT NULL DEFAULT 0
+    demo INTEGER NOT NULL DEFAULT 0,
+    gateway TEXT NOT NULL DEFAULT ''
 );
 CREATE TABLE IF NOT EXISTS sightings (
     scan_id INTEGER NOT NULL REFERENCES scans(id) ON DELETE CASCADE,
@@ -33,7 +35,8 @@ CREATE TABLE IF NOT EXISTS sightings (
     type TEXT NOT NULL DEFAULT '',
     confidence TEXT NOT NULL DEFAULT '',
     rx_bps REAL,
-    tx_bps REAL
+    tx_bps REAL,
+    rtt_ms REAL
 );
 CREATE INDEX IF NOT EXISTS sightings_mac ON sightings(mac);
 CREATE INDEX IF NOT EXISTS sightings_scan ON sightings(scan_id);
@@ -103,7 +106,15 @@ class History:
         if isinstance(self.path, Path):
             self.db.execute("PRAGMA journal_mode = WAL")
         self.db.executescript(SCHEMA)
+        self._migrate()
         self.db.commit()
+
+    def _migrate(self) -> None:
+        """Add columns that newer versions record to a history file made by an older version."""
+        for table, column, decl in (("scans", "gateway", "TEXT NOT NULL DEFAULT ''"), ("sightings", "rtt_ms", "REAL")):
+            have = {r[1] for r in self.db.execute(f"PRAGMA table_info({table})")}
+            if column not in have:
+                self.db.execute(f"ALTER TABLE {table} ADD COLUMN {column} {decl}")
 
     def close(self) -> None:
         self.db.close()
@@ -112,17 +123,27 @@ class History:
     def record_scan(self, site: str, res: ScanResult) -> int:
         with self.db:
             cur = self.db.execute(
-                "INSERT INTO scans (site, network, started, duration, devices, bandwidth_source, demo) VALUES (?,?,?,?,?,?,?)",
-                (site, res.network, res.started_at, res.duration, len(res.devices), res.bandwidth_source, int(res.demo)),
+                "INSERT INTO scans (site, network, started, duration, devices, bandwidth_source, demo, gateway)"
+                " VALUES (?,?,?,?,?,?,?,?)",
+                (
+                    site,
+                    res.network,
+                    res.started_at,
+                    res.duration,
+                    len(res.devices),
+                    res.bandwidth_source,
+                    int(res.demo),
+                    res.gateway,
+                ),
             )
             scan_id = int(cur.lastrowid or 0)
             for d in res.devices:
                 key = (d.mac or d.ip).lower()
                 name = d.display_name
                 self.db.execute(
-                    "INSERT INTO sightings (scan_id, mac, ip, name, vendor, type, confidence, rx_bps, tx_bps)"
-                    " VALUES (?,?,?,?,?,?,?,?,?)",
-                    (scan_id, key, d.ip, name, d.vendor, d.device_type, d.type_confidence, d.rx_bps, d.tx_bps),
+                    "INSERT INTO sightings (scan_id, mac, ip, name, vendor, type, confidence, rx_bps, tx_bps, rtt_ms)"
+                    " VALUES (?,?,?,?,?,?,?,?,?,?)",
+                    (scan_id, key, d.ip, name, d.vendor, d.device_type, d.type_confidence, d.rx_bps, d.tx_bps, d.rtt_ms),
                 )
                 self.db.execute(
                     "INSERT INTO devices (site, mac, first_seen, last_seen, last_ip, last_name, vendor, type, scans)"
@@ -198,8 +219,77 @@ class History:
     def device_timeline(self, mac: str, since: float = 0.0, limit: int = 500) -> list[dict]:
         """Every sighting of one device, newest first, with the scan time. Traffic is NULL when not measured."""
         rows = self.db.execute(
-            "SELECT s.started AS ts, s.site, g.ip, g.name, g.rx_bps, g.tx_bps FROM sightings g"
+            "SELECT s.started AS ts, s.site, g.ip, g.name, g.rx_bps, g.tx_bps, g.rtt_ms FROM sightings g"
             " JOIN scans s ON s.id = g.scan_id WHERE g.mac = ? AND s.started >= ? ORDER BY s.started DESC LIMIT ?",
             (mac.lower(), since, limit),
         )
         return [dict(r) for r in rows]
+
+    def overview(self, since: float, site: str | None = None, max_points: int = 720) -> dict:
+        """What the dashboard's History view shows, from recorded scans only.
+
+        ``points``: one per scan (thinned to ``max_points``): time, devices seen, and the router's ping time, which is
+        None when the router didn't answer or no time was measured. ``devices``: for each device seen since ``since``,
+        how many of the scans after its first sighting saw it (its uptime), and its average ping time (None if never
+        measured). Nothing is filled in between scans.
+        """
+        args = (since, site or "", site or "")  # site "" means every site
+        scans = [
+            dict(r)
+            for r in self.db.execute(
+                "SELECT id, started, devices, gateway, demo FROM scans s WHERE s.started >= ? AND (? = '' OR s.site = ?) ORDER BY started",
+                args,
+            )
+        ]
+        gw_rtt: dict[int, float | None] = {}
+        for r in self.db.execute(
+            "SELECT g.scan_id, g.rtt_ms FROM sightings g JOIN scans s ON s.id = g.scan_id"
+            " WHERE s.started >= ? AND (? = '' OR s.site = ?) AND s.gateway != '' AND g.ip = s.gateway",
+            args,
+        ):
+            gw_rtt[r[0]] = r[1]
+        times = [sc["started"] for sc in scans]
+        stride = max(1, -(-len(scans) // max(1, max_points)))
+        points = [
+            {
+                "ts": sc["started"],
+                "devices": sc["devices"],
+                "router_up": sc["id"] in gw_rtt,
+                "router_rtt_ms": gw_rtt.get(sc["id"]),
+            }
+            for sc in scans[::stride]
+        ]
+        up = [sc for sc in scans if sc["gateway"]]
+        router_uptime = round(100 * sum(1 for sc in up if sc["id"] in gw_rtt) / len(up), 1) if up else None
+        rtts = [v for v in gw_rtt.values() if v is not None]
+        devs = []
+        for r in self.db.execute(
+            "SELECT g.mac, COUNT(*) AS n, AVG(g.rtt_ms) AS rtt, MIN(s.started) AS first, MAX(s.started) AS last,"
+            " MAX(g.name) AS name, MAX(g.ip) AS ip, MAX(g.type) AS type FROM sightings g JOIN scans s ON s.id = g.scan_id"
+            " WHERE s.started >= ? AND (? = '' OR s.site = ?) GROUP BY g.mac",
+            args,
+        ):
+            total = len(times) - bisect.bisect_left(times, r["first"])
+            devs.append(
+                {
+                    "mac": r["mac"],
+                    "ip": r["ip"],
+                    "name": r["name"],
+                    "type": r["type"],
+                    "scans": r["n"],
+                    "uptime": round(100 * r["n"] / total, 1) if total else None,
+                    "rtt_ms": round(r["rtt"], 2) if r["rtt"] is not None else None,
+                    "first": r["first"],
+                    "last": r["last"],
+                }
+            )
+        devs.sort(key=lambda d: (-(d["uptime"] or 0), d["ip"]))
+        return {
+            "since": since,
+            "scans": len(scans),
+            "demo": any(sc["demo"] for sc in scans),
+            "points": points,
+            "router_uptime": router_uptime,
+            "router_rtt_ms": round(sum(rtts) / len(rtts), 2) if rtts else None,
+            "devices": devs,
+        }

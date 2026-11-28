@@ -3,19 +3,33 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="dark">
+<meta name="color-scheme" content="dark light">
 <title>Who's On My WiFi</title>
 <style>
-  /* One direction: a radar instrument screen. Near-black, hairlines, one phosphor accent, amber and red for status only. */
+  /* One direction: a radar instrument screen. Hairlines, one phosphor accent, amber and red for status only.
+     Dark is the instrument at night; light is the same instrument on paper. */
   :root {
     --bg: #0a0c0b; --surface: #0f1311; --raise: #141a17; --line: #1e2622; --line-2: #2b3530;
     --text: #e4e9e6; --muted: #8b9690; --faint: #5d6862;
     --accent: #5fd99a; --accent-ink: #06130c; --warn: #e9b44c; --alert: #ff6a5c;
     --sans: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
     --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
-    --r: 8px;
+    --r: 8px; color-scheme: dark;
+  }
+  :root[data-theme="light"] {
+    --bg: #f5f6f4; --surface: #ffffff; --raise: #eef1ee; --line: #e2e6e3; --line-2: #cdd4cf;
+    --text: #141917; --muted: #57625c; --faint: #7d8781;
+    --accent: #11744a; --accent-ink: #ffffff; --warn: #8f5f00; --alert: #c0331f; color-scheme: light;
+  }
+  @media (prefers-color-scheme: light) {
+    :root:not([data-theme="dark"]) {
+      --bg: #f5f6f4; --surface: #ffffff; --raise: #eef1ee; --line: #e2e6e3; --line-2: #cdd4cf;
+      --text: #141917; --muted: #57625c; --faint: #7d8781;
+      --accent: #11744a; --accent-ink: #ffffff; --warn: #8f5f00; --alert: #c0331f; color-scheme: light;
+    }
   }
   * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
   html, body { margin: 0; height: 100%; }
   body { background: var(--bg); color: var(--text); font: 14px/1.45 var(--sans); display: flex; flex-direction: column; }
   :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -40,12 +54,35 @@
   .seg button { border: 0; border-radius: 0; height: 34px; background: transparent; color: var(--muted); font: 600 12px var(--mono); padding: 0 11px; }
   .seg button.on { background: var(--raise); color: var(--text); }
 
-  main { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) 380px; min-height: 0; }
+  .brand { color: var(--accent); } .brand h1 { color: var(--text); }
+  nav { display: flex; gap: 2px; margin-left: 12px; }
+  nav button { height: 34px; border: 0; background: transparent; color: var(--muted); padding: 0 11px; border-radius: 6px; font-weight: 500; }
+  nav button:hover { color: var(--text); background: var(--raise); border: 0; }
+  nav button[aria-selected="true"] { color: var(--text); background: var(--raise); box-shadow: inset 0 -2px 0 var(--accent); border-radius: 6px 6px 0 0; }
+  button.icon { width: 36px; padding: 0; justify-content: center; }
+  .menu { position: relative; }
+  .menu summary { list-style: none; } .menu summary::-webkit-details-marker { display: none; }
+  .menu .pop { position: absolute; right: 0; top: 40px; z-index: 5; background: var(--surface); border: 1px solid var(--line-2); border-radius: var(--r);
+               padding: 4px; min-width: 170px; display: grid; }
+  .menu .pop a { color: var(--text); text-decoration: none; padding: 9px 10px; border-radius: 6px; font-size: 13px; }
+  .menu .pop a:hover { background: var(--raise); }
+
+  main { flex: 1; display: flex; min-height: 0; }
+  .view { flex: 1; min-width: 0; }
+  .view[hidden] { display: none !important; }
+  #v-overview { display: grid; grid-template-columns: minmax(0, 1fr) 380px; min-height: 0; }
+  .page { overflow: auto; padding: 20px 24px 28px; }
+  .page > * { max-width: 1180px; margin-left: auto; margin-right: auto; }
+  .intro { margin-bottom: 16px; }
+  .intro.row { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+  .intro h2 { font-size: 18px; font-weight: 600; margin: 0 0 4px; }
+  .intro p { margin: 0; color: var(--muted); max-width: 70ch; }
+  .foot { color: var(--faint); font-size: 12px; margin-top: 12px; }
   #mapwrap { display: flex; flex-direction: column; min-height: 460px; border-right: 1px solid var(--line); }
   #readout { display: flex; gap: 18px; flex-wrap: wrap; align-items: center; padding: 12px 20px; font: 12px var(--mono); color: var(--muted); }
   #readout b { color: var(--text); font-weight: 600; margin-right: 5px; }
   #readout .w b { color: var(--warn); } #readout .a b { color: var(--alert); }
-  .demo { border: 1px solid var(--line-2); border-radius: 4px; padding: 1px 6px; color: var(--muted); letter-spacing: .4px; text-transform: uppercase; font-size: 10.5px; }
+  .demo { border: 1px solid var(--line-2); border-radius: 4px; padding: 1px 6px; color: var(--muted); letter-spacing: .4px; text-transform: uppercase; font-size: 10.5px; font-family: var(--mono); }
   #stage { position: relative; flex: 1; min-height: 0; }
   canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
   #bwnote { padding: 10px 20px 14px; color: var(--faint); font-size: 12px; }
@@ -53,11 +90,22 @@
          padding: 8px 10px; font-size: 12px; display: none; max-width: 240px; z-index: 2; }
   #tip .m { font: 11.5px var(--mono); color: var(--muted); }
 
-  aside { display: flex; flex-direction: column; min-height: 0; background: var(--surface); }
+  #v-overview aside { display: flex; flex-direction: column; min-height: 0; background: var(--surface); }
   aside .head { padding: 12px 14px; display: flex; align-items: center; gap: 10px; border-bottom: 1px solid var(--line); }
   aside .head h2 { font-size: 12px; font-weight: 600; margin: 0; color: var(--muted); text-transform: uppercase; letter-spacing: .6px; }
-  #filter { flex: 1; min-width: 0; height: 34px; background: var(--bg); border: 1px solid var(--line-2); color: var(--text); border-radius: var(--r); padding: 0 10px; font: 13px var(--sans); }
+  #filter, .search { flex: 1; min-width: 0; height: 34px; background: var(--bg); border: 1px solid var(--line-2); color: var(--text); border-radius: var(--r); padding: 0 10px; font: 13px var(--sans); }
   #list { overflow: auto; flex: 1; }
+  .tiles { display: grid; grid-template-columns: 1fr 1fr; border-bottom: 1px solid var(--line); }
+  .tiles .tile { padding: 12px 14px; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); min-width: 0; }
+  .tiles .tile:nth-child(2n) { border-right: 0; }
+  .tiles.wide { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); border: 1px solid var(--line); border-radius: var(--r); margin-bottom: 18px; overflow: hidden; }
+  .tiles.wide .tile { border-bottom: 0; }
+  .tile .k { color: var(--muted); font-size: 12px; }
+  .tile .v { font: 600 20px var(--mono); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tile .v small { font-size: 12px; font-weight: 500; color: var(--muted); margin-left: 4px; display: inline-block; }
+  .tiles.wide .tile .v { white-space: normal; }
+  .tile .v.na { font: 500 13px var(--sans); color: var(--faint); padding-top: 6px; white-space: normal; }
+  .tile .v.warn { color: var(--warn); } .tile .v.alert { color: var(--alert); } .tile .v.ok { color: var(--accent); }
   .dev { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 10px 14px;
          border-bottom: 1px solid var(--line); cursor: pointer; border-left: 2px solid transparent; min-height: 52px; }
   .dev:hover { background: var(--raise); }
@@ -66,17 +114,104 @@
   .nm { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .sub { color: var(--muted); font: 11.5px var(--mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 1px; }
   .st { font: 11px var(--mono); white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; color: var(--muted); }
-  .st::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+  .st::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; flex: none; }
   .st.known { color: var(--accent); } .st.unknown { color: var(--warn); } .st.new { color: var(--alert); } .st.self { color: var(--text); }
+  .st.off { color: var(--faint); }
   .empty { padding: 18px 14px; color: var(--muted); }
-  #detail { border-top: 1px solid var(--line-2); padding: 14px; display: none; max-height: 50%; overflow: auto; background: var(--bg); }
-  #detail .title { display: flex; align-items: center; gap: 10px; font-size: 15px; font-weight: 600; margin-bottom: 10px; }
-  #detail dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 14px; margin: 0; font-size: 12.5px; }
+  .emptybox { border: 1px dashed var(--line-2); border-radius: var(--r); padding: 22px; color: var(--muted); }
+  .emptybox h3 { margin: 0 0 6px; color: var(--text); font-size: 15px; }
+  .emptybox code, .foot code, .intro code { font: 12px var(--mono); color: var(--text); background: var(--raise); padding: 1px 5px; border-radius: 4px; }
+
+  /* devices table */
+  .bar { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
+  .bar .search { max-width: 320px; }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; }
+  .chips button { height: 32px; border-radius: 16px; font-size: 12.5px; color: var(--muted); }
+  .chips button[aria-pressed="true"] { color: var(--text); border-color: var(--accent); background: var(--raise); }
+  .chips b { font: 600 11.5px var(--mono); color: var(--text); }
+  .tablewrap { border: 1px solid var(--line); border-radius: var(--r); overflow: auto; background: var(--surface); }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th { text-align: left; font-weight: 600; font-size: 11.5px; color: var(--muted); text-transform: uppercase; letter-spacing: .5px; padding: 0; white-space: nowrap;
+       border-bottom: 1px solid var(--line-2); background: var(--surface); position: sticky; top: 0; }
+  th button { all: unset; cursor: pointer; display: block; padding: 10px 12px; }
+  th button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  th[aria-sort] button::after { content: " ↓"; color: var(--accent); } th[aria-sort="ascending"] button::after { content: " ↑"; }
+  td { padding: 10px 12px; border-bottom: 1px solid var(--line); white-space: nowrap; vertical-align: middle; }
+  tbody tr { cursor: pointer; } tbody tr:hover, tbody tr.sel { background: var(--raise); }
+  tbody tr:last-child td { border-bottom: 0; }
+  td.num { font-family: var(--mono); font-size: 12px; text-align: right; } th.num button { text-align: right; }
+  td.mono { font-family: var(--mono); font-size: 12px; color: var(--muted); }
+  td .cell { display: flex; align-items: center; gap: 10px; max-width: 280px; } td .cell span { overflow: hidden; text-overflow: ellipsis; }
+  td .cell svg { color: var(--muted); flex: none; }
+  .na { color: var(--faint); }
+  .conf { color: var(--faint); font-size: 11.5px; margin-left: 4px; }
+
+  /* rooms */
+  .rooms { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+  .room { border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); padding: 14px; min-width: 0; }
+  .room.off { background: transparent; border-style: dashed; }
+  .room h3 { margin: 0; font-size: 15px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 4px 8px; }
+  .room h3 > span:first-child { white-space: nowrap; }
+  .room .rate { font: 600 15px var(--mono); margin: 10px 0 2px; } .room .rate small { color: var(--muted); font-weight: 500; font-size: 11.5px; }
+  .room ul { list-style: none; padding: 0; margin: 10px 0 0; display: grid; gap: 4px; }
+  .room li { font-size: 12.5px; color: var(--muted); display: flex; justify-content: space-between; gap: 8px; cursor: pointer; }
+  .room li:hover { color: var(--text); }
+  .room li span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #unassigned h3 { font-size: 13px; color: var(--muted); font-weight: 600; margin: 22px 0 8px; }
+  #unassigned .tags { display: flex; flex-wrap: wrap; gap: 6px; }
+  #unassigned .tags button { height: 32px; font-size: 12.5px; }
+
+  /* path */
+  .chain { display: flex; align-items: stretch; gap: 0; overflow-x: auto; padding: 6px 2px 10px; }
+  .hop { flex: 1 1 0; min-width: 118px; border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); padding: 12px; }
+  .hop.none { border-style: dashed; background: transparent; }
+  .hop.here { border-color: var(--accent); }
+  .hop .g { color: var(--muted); display: flex; align-items: center; gap: 8px; font-size: 12px; }
+  .hop .g svg { color: var(--accent); }
+  .hop.none .g svg { color: var(--faint); }
+  .hop .t { font-weight: 600; margin-top: 8px; font-size: 13.5px; }
+  .hop .ip { font: 12px var(--mono); color: var(--muted); margin-top: 2px; overflow-wrap: anywhere; }
+  .link { flex: 0 0 auto; width: 66px; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 4px;
+          font: 11px var(--mono); color: var(--muted); text-align: center; position: relative; }
+  .link::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; border-top: 1px solid var(--line-2); }
+  .link span { background: var(--bg); padding: 0 4px; position: relative; } .link span.na { color: var(--faint); }
+  .lan { margin-top: 18px; display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
+  .lan .grp { border: 1px solid var(--line); border-radius: var(--r); padding: 12px; background: var(--surface); display: flex; gap: 10px; align-items: center; }
+  .lan .grp svg { color: var(--muted); flex: none; }
+  .lan .grp b { font: 600 15px var(--mono); }
+  .lan .grp div { min-width: 0; } .lan .grp .sub { white-space: normal; }
+
+  /* history */
+  .charts { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 18px; }
+  .chart { border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); padding: 14px; min-width: 0; }
+  .chart h3 { margin: 0 0 2px; font-size: 13px; font-weight: 600; } .chart p { margin: 0 0 8px; color: var(--muted); font-size: 12px; }
+  .chart svg { width: 100%; height: 160px; display: block; overflow: visible; }
+  .chart .ax { font: 10px var(--mono); fill: var(--faint); }
+  .chart .grid { stroke: var(--line); stroke-width: 1; }
+  .chart .ln { fill: none; stroke: var(--accent); stroke-width: 1.6; vector-effect: non-scaling-stroke; }
+  .chart .ar { fill: var(--accent); opacity: .12; }
+  .chart .gap { fill: var(--alert); opacity: .55; }
+  .uptime { display: grid; grid-template-columns: 1fr; }
+  .bar100 { height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; min-width: 80px; }
+  .bar100 i { display: block; height: 100%; background: var(--accent); }
+  .bar100.w i { background: var(--warn); }
+
+  /* detail drawer */
+  #scrim { position: fixed; inset: 0; background: rgba(0,0,0,.35); z-index: 8; }
+  #drawer { position: fixed; top: 0; right: 0; bottom: 0; width: 400px; max-width: 100%; background: var(--surface); border-left: 1px solid var(--line-2);
+            z-index: 9; overflow: auto; padding: 18px 18px 28px; box-shadow: -12px 0 32px rgba(0,0,0,.18); }
+  #drawer .close { position: absolute; top: 12px; right: 12px; font-size: 20px; border-color: transparent; background: transparent; }
+  #detail .title { display: flex; align-items: center; gap: 10px; font-size: 16px; font-weight: 600; margin: 4px 40px 4px 0; }
+  #detail .title span { overflow-wrap: anywhere; }
+  #detail .lead { color: var(--muted); font-size: 12.5px; margin: 0 0 14px; }
+  #detail dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 14px; margin: 0; font-size: 12.5px; }
   #detail dt { color: var(--muted); }
   #detail dd { margin: 0; text-align: right; font-family: var(--mono); font-size: 12px; overflow-wrap: anywhere; }
   #detail form { display: flex; gap: 8px; margin-top: 12px; }
+  #detail form label { display: block; width: 100%; font-size: 12px; color: var(--muted); }
+  #detail .forms { border-top: 1px solid var(--line-2); margin-top: 14px; padding-top: 4px; }
   #detail .ev { margin-top: 12px; border-top: 1px solid var(--line-2); padding-top: 10px; font-size: 12px; }
-  #detail .ev summary { cursor: pointer; color: var(--muted); font-weight: 600; min-height: 28px; display: flex; align-items: center; }
+  #detail .ev summary { cursor: pointer; color: var(--muted); font-weight: 600; min-height: 32px; display: flex; align-items: center; }
   #detail .ev summary:focus-visible { outline: 2px solid var(--accent, currentColor); outline-offset: 2px; }
   #detail .ev ul { list-style: none; margin: 6px 0 0; padding: 0; }
   #detail .ev li { padding: 7px 0; border-bottom: 1px solid var(--line-2); display: grid; gap: 2px; }
@@ -84,16 +219,16 @@
   #detail .ev time { font-family: var(--mono); font-size: 11px; color: var(--muted); }
   #detail .ev .v { font-family: var(--mono); font-size: 12px; overflow-wrap: anywhere; }
   #detail .ev .s { color: var(--muted); font-size: 11.5px; overflow-wrap: anywhere; }
-  #detail .ev p { color: var(--muted); }
-  #detail .ev p { margin: 8px 0 0; }
-  #detail input { flex: 1; min-width: 0; height: 36px; background: var(--surface); border: 1px solid var(--line-2); color: var(--text); border-radius: var(--r); padding: 0 10px; font: inherit; }
+  #detail .ev p { color: var(--muted); margin: 8px 0 0; }
+  #detail input { flex: 1; min-width: 0; height: 36px; background: var(--bg); border: 1px solid var(--line-2); color: var(--text); border-radius: var(--r); padding: 0 10px; font: inherit; }
+  #detail .note { color: var(--muted); font-size: 12px; }
 
   #who { font: 12px var(--mono); color: var(--muted); display: none; }
   #logout { display: none; }
   body.business #who, body.business #logout { display: inline-flex; }
   #login { display: none; flex: 1; align-items: center; justify-content: center; padding: 32px 16px; }
   body.locked #login { display: flex; }
-  body.locked main, body.locked .ctrl, body.locked #who, body.locked #logout { display: none !important; }
+  body.locked main, body.locked .ctrl, body.locked #who, body.locked #logout, body.locked #drawer, body.locked #scrim { display: none !important; }
   .card { width: 100%; max-width: 360px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 24px; }
   .card h2 { font-size: 18px; font-weight: 600; margin: 0 0 4px; }
   .card p { color: var(--muted); margin: 0 0 18px; font-size: 13px; }
@@ -112,35 +247,57 @@
   @media (max-width: 900px) {
     html, body { height: auto; min-height: 100%; }
     main { display: block; flex: none; }
+    #v-overview { display: block; }
     #mapwrap { border-right: 0; border-bottom: 1px solid var(--line); min-height: 0; }
     #stage { flex: none; height: min(100vw, 76vh); min-height: 320px; }
     #list { overflow: visible; }
-    #detail { max-height: none; }
     header { padding: 12px 14px; gap: 8px; }
+    nav { order: 10; flex-basis: 100%; margin: 4px -14px -12px; padding: 0 10px; overflow-x: auto; border-top: 1px solid var(--line); }
+    nav button { flex: none; height: 42px; }
     #readout, #bwnote { padding-left: 14px; padding-right: 14px; }
     .tag, #scanstate { display: none; }
-    header .spacer { flex-basis: 100%; height: 0; }
+    .page { padding: 16px 14px 24px; }
+    .charts { grid-template-columns: 1fr; }
+    .hide-sm { display: none; }
+    .chain { flex-direction: column; overflow: visible; }
+    .hop { width: auto; }
+    .link { width: auto; height: 46px; }
+    .link::before { left: 50%; right: auto; top: 0; bottom: 0; border-top: 0; border-left: 1px solid var(--line-2); }
+    #drawer { top: auto; left: 0; width: 100%; max-height: 86vh; border-left: 0; border-top: 1px solid var(--line-2); border-radius: 14px 14px 0 0; }
   }
 </style>
 </head>
 <body>
 <header>
   <div class="brand">
-    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#5fd99a" stroke-width="1.6" aria-hidden="true">
-      <circle cx="12" cy="12" r="9.5" opacity=".45"/><circle cx="12" cy="12" r="5.5" opacity=".7"/><path d="M12 12 19 5.5"/><circle cx="12" cy="12" r="1.3" fill="#5fd99a" stroke="none"/>
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+      <circle cx="12" cy="12" r="9.5" opacity=".45"/><circle cx="12" cy="12" r="5.5" opacity=".7"/><path d="M12 12 19 5.5"/><circle cx="12" cy="12" r="1.3" fill="currentColor" stroke="none"/>
     </svg>
     <div>
       <h1>Who's On My WiFi</h1>
       <div class="tag" data-t="tagline"></div>
     </div>
   </div>
+  <nav id="tabs" class="ctrl" role="tablist" aria-label="Views">
+    <button role="tab" data-view="overview" data-t="w_v_overview"></button>
+    <button role="tab" data-view="devices" data-t="w_v_devices"></button>
+    <button role="tab" data-view="rooms" data-t="w_v_rooms" hidden></button>
+    <button role="tab" data-view="path" data-t="w_v_path"></button>
+    <button role="tab" data-view="history" data-t="w_v_history"></button>
+  </nav>
   <div class="spacer"></div>
   <span id="scanstate" aria-live="polite"></span>
   <button class="primary ctrl" id="rescan"><span data-t="w_rescan"></span></button>
-  <a class="btn ctrl" id="report" target="_blank" rel="noopener"><span data-t="w_report"></span></a>
-  <a class="btn ctrl" id="story" target="_blank" rel="noopener"><span data-t="w_story"></span></a>
+  <details class="menu ctrl" id="more">
+    <summary class="btn" data-t="w_more"></summary>
+    <div class="pop">
+      <a id="report" target="_blank" rel="noopener" data-t="w_report"></a>
+      <a id="story" target="_blank" rel="noopener" data-t="w_story"></a>
+    </div>
+  </details>
   <span id="who"></span>
   <button id="logout"><span data-t="w_logout"></span></button>
+  <button id="theme" class="icon" aria-label="Theme"></button>
   <div class="seg" id="langseg" role="group" aria-label="Language"><button data-lang="en">EN</button><button data-lang="id">ID</button></div>
 </header>
 <section id="login" aria-labelledby="login-h">
@@ -157,17 +314,49 @@
   </form>
 </section>
 <main>
-  <section id="mapwrap">
-    <div id="readout"></div>
-    <div id="stage"><canvas id="map" aria-label="Network map"></canvas><div id="tip"></div></div>
-    <div id="bwnote"></div>
+  <section class="view" id="v-overview" role="tabpanel">
+    <section id="mapwrap">
+      <div id="readout"></div>
+      <div id="stage"><canvas id="map" aria-label="Network map"></canvas><div id="tip"></div></div>
+      <div id="bwnote"></div>
+    </section>
+    <aside>
+      <div id="tiles" class="tiles"></div>
+      <div class="head"><h2 data-t="w_devices"></h2><input id="filter" autocomplete="off" aria-label="Filter"></div>
+      <div id="list"></div>
+    </aside>
   </section>
-  <aside>
-    <div class="head"><h2 data-t="w_devices"></h2><input id="filter" autocomplete="off" aria-label="Filter"></div>
-    <div id="list"></div>
-    <div id="detail"></div>
-  </aside>
+  <section class="view page" id="v-devices" role="tabpanel" hidden>
+    <div class="bar">
+      <div class="chips" id="chips" role="group"></div>
+      <input id="filter2" class="search" autocomplete="off" aria-label="Filter">
+    </div>
+    <div class="tablewrap"><table id="devtable"></table></div>
+    <p class="foot" id="devnote"></p>
+  </section>
+  <section class="view page" id="v-rooms" role="tabpanel" hidden>
+    <div class="intro"><h2 data-t="w_rooms_h"></h2><p data-t="w_rooms_sub"></p></div>
+    <div id="roomtiles" class="tiles wide"></div>
+    <div id="roomgrid" class="rooms"></div>
+    <div id="unassigned"></div>
+  </section>
+  <section class="view page" id="v-path" role="tabpanel" hidden>
+    <div class="intro row"><div><h2 data-t="w_path_h"></h2><p data-t="w_path_sub"></p></div>
+      <button id="tracebtn"><span data-t="w_trace"></span></button></div>
+    <div id="pathview"></div>
+    <p class="foot" id="pathnote"></p>
+  </section>
+  <section class="view page" id="v-history" role="tabpanel" hidden>
+    <div class="intro row"><div><h2 data-t="w_hist_h"></h2><p id="histsub"></p></div>
+      <div class="seg" id="rangeseg" role="group"><button data-h="24">24h</button><button data-h="168" data-t="w_7d"></button></div></div>
+    <div id="histview"></div>
+  </section>
 </main>
+<div id="scrim" hidden></div>
+<aside id="drawer" role="dialog" aria-modal="false" aria-labelledby="dtitle" hidden>
+  <button class="icon close" id="dclose" aria-label="Close">×</button>
+  <div id="detail"></div>
+</aside>
 <footer>
   <span id="err"></span>
   <span data-t="ethics"></span>
@@ -189,7 +378,33 @@ const WEB = {
         w_signin_btn: "Sign in", w_bad_login: "That user name and password don't match.",
         w_locked: "Too many tries. Try again in {m} min.", w_fill: "Enter your user name and password.",
         w_signin_note: "Accounts are kept on this computer only. An admin adds them with", w_logout: "Sign out",
-        w_admin: "admin", w_viewer: "viewer", w_viewer_only: "Only an admin can name devices.", w_session_over: "Signed out. Please sign in again." },
+        w_admin: "admin", w_viewer: "viewer", w_viewer_only: "Only an admin can name devices.", w_session_over: "Signed out. Please sign in again.",
+        w_v_overview: "Overview", w_v_devices: "Devices", w_v_rooms: "Rooms", w_v_path: "Path", w_v_history: "History", w_more: "More",
+        w_theme_auto: "Theme: same as your system", w_theme_light: "Theme: light", w_theme_dark: "Theme: dark",
+        w_k_devices: "Online now", w_k_unknown: "Who's this?", w_k_new: "New", w_k_ping: "Router ping", w_k_traffic: "Traffic now",
+        w_na_ping: "didn't answer ping", w_na_traffic: "needs a router plugin",
+        w_c_name: "Name", w_c_type: "Type", w_c_ip: "IP", w_c_vendor: "Vendor", w_c_ping: "Ping", w_c_down: "Down", w_c_up: "Up",
+        w_c_status: "Status", w_c_room: "Room", w_f_all: "All", w_f_unknown: "Who's this?", w_f_new: "New", w_f_named: "Named",
+        w_devnote: "Ping is this scan's round trip. A dash means the device didn't answer ping, which many phones don't. Down and Up only come from a router plugin.",
+        w_rooms_h: "Rooms", w_rooms_sub: "Which rooms have a device online, and how much each room uses. Only amounts measured by the router, never what anyone does online.",
+        w_k_rooms_on: "Rooms online", w_k_rooms_of: "of {n}", w_k_busiest: "Busiest room now", w_room_online: "online", w_room_off: "nobody online",
+        w_room_devices: "{n} devices", w_room_device: "1 device", w_room_bw_na: "Traffic unavailable: needs a router plugin", w_unassigned: "Not in a room yet",
+        w_rooms_none: "No rooms yet. Open a device and put it in a room, or run", w_room_field: "Room", w_room_ph: "e.g. Room 3",
+        w_room_save: "Set room", w_room_admin: "Only an admin can change rooms.", w_room_saved_off: "offline now",
+        w_path_h: "Path to the internet", w_path_sub: "From this computer through your router and your ISP's equipment. Measured only when you press Trace, with your system's traceroute, at most 4 hops.",
+        w_trace: "Trace the path", w_tracing: "Tracing…", w_path_never: "Not traced yet. Press Trace the path to measure the first hops.",
+        w_hop_you: "This computer", w_hop_router: "Your router", w_hop_lan: "Modem or ONT (your side)", w_hop_cgnat: "ISP (shared CGNAT address)",
+        w_hop_isp: "ISP network", w_hop_none: "No answer", w_hop_internet: "Internet", w_hop_n: "hop {n}", w_not_measured: "not measured",
+        w_lan_h: "On your network", w_lan_note: "Which access point each device uses isn't known yet. That needs SNMP or LLDP from your switches and access points, which is planned.",
+        w_path_busy: "Wait a few seconds before tracing again.", w_traced_at: "Traced at {t} with {tool}.", w_lan_total: "Measured by the router: ↓ {rx}  ↑ {tx}",
+        w_lan_bw_na: "Traffic: unavailable without a router plugin.", w_beyond: "beyond hop {n}: not traced",
+        w_hist_h: "History", w_hist_sub: "{n} scans recorded since {t}. Nothing is filled in between scans.", w_7d: "7 days",
+        w_hist_none_h: "No history yet", w_hist_none: "History comes from the always-on monitor. Set it up with",
+        w_hist_none2: "then leave", w_hist_none3: "running.", w_k_uptime: "Router reachable", w_k_avgping: "Average router ping", w_k_scans: "Scans",
+        w_ch_devices: "Devices online", w_ch_devices_sub: "Count at each scan.", w_ch_ping: "Router ping", w_ch_ping_sub: "Red marks: the router didn't answer that scan.",
+        w_up_h: "Uptime per device", w_c_uptime: "Seen in", w_c_avg: "Avg ping", w_c_last: "Last seen", w_hist_demo: "Demo history: made-up scans.",
+        w_up_note: "Seen in: the share of scans that found the device, counted from the first scan that saw it.",
+        w_ping: "Ping now", w_room: "Room", w_close: "Close", w_ms: "{v} ms", w_none_yet: "no data", w_loading: "Loading…", },
   id: { w_rescan: "Scan ulang", w_report: "Rapor WiFi", w_devices: "Perangkat", w_filter: "Cari nama, IP, merek",
         w_scanning: "lagi scan…", w_last: "scan terakhir {s} detik lalu", w_total: "perangkat", w_unknown: "siapa nih?", w_new: "baru",
         w_label: "Kasih nama perangkat ini", w_save: "Simpan", w_vendor: "Merek", w_mac: "MAC", w_ports: "Port terbuka",
@@ -200,10 +415,43 @@ const WEB = {
         w_signin_btn: "Masuk", w_bad_login: "Nama user dan password-nya nggak cocok.",
         w_locked: "Terlalu banyak percobaan. Coba lagi {m} menit lagi.", w_fill: "Isi nama user dan password kamu.",
         w_signin_note: "Akun cuma disimpan di komputer ini. Admin menambahkannya dengan", w_logout: "Keluar",
-        w_admin: "admin", w_viewer: "viewer", w_viewer_only: "Cuma admin yang bisa kasih nama perangkat.", w_session_over: "Kamu sudah keluar. Silakan masuk lagi." },
+        w_admin: "admin", w_viewer: "viewer", w_viewer_only: "Cuma admin yang bisa kasih nama perangkat.", w_session_over: "Kamu sudah keluar. Silakan masuk lagi.",
+        w_v_overview: "Ringkasan", w_v_devices: "Perangkat", w_v_rooms: "Kamar", w_v_path: "Jalur", w_v_history: "Riwayat", w_more: "Lainnya",
+        w_theme_auto: "Tema: ikut sistem", w_theme_light: "Tema: terang", w_theme_dark: "Tema: gelap",
+        w_k_devices: "Online sekarang", w_k_unknown: "Siapa nih?", w_k_new: "Baru", w_k_ping: "Ping router", w_k_traffic: "Pemakaian sekarang",
+        w_na_ping: "nggak jawab ping", w_na_traffic: "butuh plugin router",
+        w_c_name: "Nama", w_c_type: "Jenis", w_c_ip: "IP", w_c_vendor: "Merek", w_c_ping: "Ping", w_c_down: "Unduh", w_c_up: "Unggah",
+        w_c_status: "Status", w_c_room: "Kamar", w_f_all: "Semua", w_f_unknown: "Siapa nih?", w_f_new: "Baru", w_f_named: "Sudah dinamai",
+        w_devnote: "Ping adalah waktu bolak-balik di scan ini. Tanda strip artinya perangkat nggak jawab ping, dan banyak HP memang begitu. Unduh dan Unggah cuma ada dari plugin router.",
+        w_rooms_h: "Kamar", w_rooms_sub: "Kamar mana yang ada perangkat online, dan berapa pemakaian tiap kamar. Cuma jumlah yang diukur router, nggak pernah apa yang dibuka orang.",
+        w_k_rooms_on: "Kamar online", w_k_rooms_of: "dari {n}", w_k_busiest: "Kamar paling ramai", w_room_online: "online", w_room_off: "nggak ada yang online",
+        w_room_devices: "{n} perangkat", w_room_device: "1 perangkat", w_room_bw_na: "Pemakaian nggak tersedia: butuh plugin router", w_unassigned: "Belum masuk kamar",
+        w_rooms_none: "Belum ada kamar. Buka satu perangkat lalu masukkan ke kamar, atau jalankan", w_room_field: "Kamar", w_room_ph: "misal Kamar 3",
+        w_room_save: "Simpan kamar", w_room_admin: "Cuma admin yang bisa ganti kamar.", w_room_saved_off: "lagi offline",
+        w_path_h: "Jalur ke internet", w_path_sub: "Dari komputer ini lewat router kamu dan perangkat ISP. Cuma diukur waktu kamu tekan Lacak, pakai traceroute bawaan sistem, maksimal 4 hop.",
+        w_trace: "Lacak jalurnya", w_tracing: "Lagi melacak…", w_path_never: "Belum dilacak. Tekan Lacak jalurnya untuk mengukur hop pertama.",
+        w_hop_you: "Komputer ini", w_hop_router: "Router kamu", w_hop_lan: "Modem atau ONT (sisi kamu)", w_hop_cgnat: "ISP (alamat CGNAT bersama)",
+        w_hop_isp: "Jaringan ISP", w_hop_none: "Nggak menjawab", w_hop_internet: "Internet", w_hop_n: "hop {n}", w_not_measured: "nggak diukur",
+        w_lan_h: "Di jaringan kamu", w_lan_note: "Tiap perangkat nyambung ke access point yang mana belum diketahui. Itu butuh SNMP atau LLDP dari switch dan access point kamu, dan sudah direncanakan.",
+        w_path_busy: "Tunggu beberapa detik sebelum melacak lagi.", w_traced_at: "Dilacak jam {t} pakai {tool}.", w_lan_total: "Diukur router: ↓ {rx}  ↑ {tx}",
+        w_lan_bw_na: "Pemakaian: nggak tersedia tanpa plugin router.", w_beyond: "setelah hop {n}: nggak dilacak",
+        w_hist_h: "Riwayat", w_hist_sub: "{n} scan tercatat sejak {t}. Di antara scan nggak ada yang diisi-isi.", w_7d: "7 hari",
+        w_hist_none_h: "Belum ada riwayat", w_hist_none: "Riwayat datang dari monitor nonstop. Siapkan dengan",
+        w_hist_none2: "lalu biarkan", w_hist_none3: "tetap jalan.", w_k_uptime: "Router bisa dijangkau", w_k_avgping: "Rata-rata ping router", w_k_scans: "Scan",
+        w_ch_devices: "Perangkat online", w_ch_devices_sub: "Jumlah di tiap scan.", w_ch_ping: "Ping router", w_ch_ping_sub: "Tanda merah: router nggak menjawab di scan itu.",
+        w_up_h: "Uptime per perangkat", w_c_uptime: "Kelihatan di", w_c_avg: "Rata-rata ping", w_c_last: "Terakhir kelihatan", w_hist_demo: "Riwayat demo: scan karangan.",
+        w_up_note: "Kelihatan di: persentase scan yang menemukan perangkat itu, dihitung dari scan pertama yang melihatnya.",
+        w_ping: "Ping sekarang", w_room: "Kamar", w_close: "Tutup", w_ms: "{v} ms", w_none_yet: "belum ada data", w_loading: "Memuat…", },
 };
-const C = { bg: "#0a0c0b", surface: "#0f1311", text: "#e4e9e6", muted: "#8b9690", faint: "#5d6862",
-            accent: [95, 217, 154], warn: [233, 180, 76], alert: [255, 106, 92], white: [228, 233, 230] };
+// Canvas colours follow the theme: read from the CSS tokens whenever the theme changes.
+const C = {};
+const hexRgb = h => { h = h.trim().replace("#", ""); return [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16)); };
+function readColors() {
+  const cs = getComputedStyle(document.documentElement), v = k => cs.getPropertyValue(k).trim();
+  Object.assign(C, { bg: v("--bg"), surface: v("--surface"), text: v("--text"), muted: v("--muted"), faint: v("--faint"),
+    accent: hexRgb(v("--accent")), warn: hexRgb(v("--warn")), alert: hexRgb(v("--alert")), white: hexRgb(v("--text")) });
+}
+readColors();
 const rgba = (c, a) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
 const css = getComputedStyle(document.documentElement);
 const MONO = css.getPropertyValue("--mono"), SANS = css.getPropertyValue("--sans");
@@ -268,6 +516,9 @@ function applyLang() {
   document.documentElement.lang = lang;
   document.querySelectorAll("[data-t]").forEach(el => el.textContent = t(el.dataset.t));
   document.getElementById("filter").placeholder = t("w_filter");
+  document.getElementById("filter2").placeholder = t("w_filter");
+  document.getElementById("dclose").setAttribute("aria-label", t("w_close"));
+  if (document.getElementById("theme").title) applyTheme();
   document.getElementById("who").textContent = SESSION.user ? `${SESSION.user} · ${t("w_" + SESSION.role)}` : "";
   document.querySelectorAll("#langseg button").forEach(b => { b.classList.toggle("on", b.dataset.lang === lang); b.setAttribute("aria-pressed", b.dataset.lang === lang); });
   document.getElementById("report").href = "/api/report.svg?lang=" + lang;
@@ -281,7 +532,8 @@ async function load() {
     if (r.status === 401) { showLogin(t("w_session_over")); return; }
     const first = !S;
     S = await r.json();
-    if (first) { lang = pickLang(S.lang); applyLang(); }
+    if (first) { lang = pickLang(S.lang); applyLang(); if (S.preset === "kos" && !location.hash) setView("rooms"); }
+    if (view === "history") loadHistory();
     syncNodes(); render();
   } catch (e) { document.getElementById("err").textContent = String(e); }
 }
@@ -335,19 +587,46 @@ document.getElementById("logout").onclick = async () => {
   showLogin("");
 };
 function devices() { return S && S.result ? S.result.devices : []; }
+const VIEWS = ["overview", "devices", "rooms", "path", "history"];
+let view = "overview", devFilter = "all", sortKey = "", sortDir = 1, HIST = null, histHours = 24, histAt = 0;
+const fmtTime = s => new Date(s * 1000).toLocaleTimeString(lang === "id" ? "id-ID" : undefined, { hour: "2-digit", minute: "2-digit" });
+const fmtDate = s => new Date(s * 1000).toLocaleString(lang === "id" ? "id-ID" : undefined, { weekday: "short", hour: "2-digit", minute: "2-digit" });
+const ms = v => v == null ? "" : t("w_ms", { v: v < 10 ? v.toFixed(1) : Math.round(v) });
+const na = text => `<span class="na">${esc(text)}</span>`;
+const roomsOn = () => !!S && (S.preset === "kos" || (S.rooms || []).length > 0);
+function matches(d, f) {
+  return !f || [nameOf(d), d.ip, d.vendor, d.mac, typeLabel(d.device_type), d.room].join(" ").toLowerCase().includes(f);
+}
 
 function render() {
   if (!S) return;
-  const res = S.result, list = document.getElementById("list");
+  const res = S.result;
   document.getElementById("ver").textContent = "v" + S.version;
   document.getElementById("err").textContent = S.error || "";
   const ago = res ? Math.max(0, Math.round(S.now - res.started_at)) : 0;
   const state = document.getElementById("scanstate");
   state.textContent = S.scanning ? t("w_scanning") : (res ? t("w_last", { s: ago }) : "");
   state.classList.toggle("busy", !!S.scanning);
+  document.querySelector('[data-view="rooms"]').hidden = !roomsOn();
+  if (view === "rooms" && !roomsOn()) setView("overview");
+  renderOverview();
+  if (view === "devices") renderDevices();
+  if (view === "rooms") renderRooms();
+  if (view === "path") renderPath();
+  if (view === "history") renderHistory();
+  renderDetail();
+}
+
+function tile(k, v, cls = "") { return `<div class="tile"><div class="k">${esc(k)}</div><div class="v ${cls}">${v}</div></div>`; }
+function totals(devs) {
+  const m = devs.filter(d => d.rx_bps != null);
+  return m.length ? { rx: m.reduce((a, d) => a + d.rx_bps, 0), tx: m.reduce((a, d) => a + (d.tx_bps || 0), 0) } : null;
+}
+function renderOverview() {
+  const res = S.result, list = document.getElementById("list");
   if (!res) {
     list.innerHTML = `<div class="empty">${esc(t("w_nodata"))}</div>`;
-    document.getElementById("readout").innerHTML = "";
+    document.getElementById("readout").innerHTML = ""; document.getElementById("tiles").innerHTML = "";
     return;
   }
   const devs = res.devices;
@@ -360,9 +639,14 @@ function render() {
     (res.demo ? `<span class="demo">${esc(t("w_demo"))}</span>` : "");
   document.getElementById("bwnote").textContent = res.bandwidth_source
     ? t("bw_mikrotik", { source: res.bandwidth_source, secs: res.bandwidth_seconds }) : t("bw_unavailable");
+  const g = devs.find(d => d.is_gateway), tot = res.bandwidth_source ? totals(devs) : null;
+  document.getElementById("tiles").innerHTML =
+    tile(t("w_k_devices"), String(devs.length)) +
+    tile(t("w_k_unknown"), String(unk), unk ? "warn" : "") +
+    tile(t("w_k_ping"), g && g.rtt_ms != null ? esc(ms(g.rtt_ms)) : esc(t("w_na_ping")), g && g.rtt_ms != null ? "" : "na") +
+    tile(t("w_k_traffic"), tot ? `↓ ${esc(rate(tot.rx))}` : esc(t("w_na_traffic")), tot ? "" : "na");
   const f = filterText.toLowerCase();
-  const shown = devs.filter(d => !f || [nameOf(d), d.ip, d.vendor, d.mac, typeLabel(d.device_type)].join(" ").toLowerCase().includes(f));
-  list.innerHTML = shown.map(d => {
+  list.innerHTML = devs.filter(d => matches(d, f)).map(d => {
     const st = status(d);
     const bw = d.rx_bps != null ? ` · ↓${rate(d.rx_bps)}` : "";
     const vendor = d.vendor || (d.randomized_mac ? t("w_private") : "");
@@ -371,35 +655,247 @@ function render() {
       <div><div class="nm">${esc(nameOf(d))}</div><div class="sub">${esc(d.ip)}${vendor ? " · " + esc(vendor) : ""}${esc(bw)}</div></div>
       <span class="st ${st}">${esc(statusText(st))}</span></div>`;
   }).join("") || `<div class="empty">-</div>`;
-  list.querySelectorAll(".dev[data-ip]").forEach(el => {
-    el.onclick = () => select(el.dataset.ip);
-    el.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); select(el.dataset.ip); } };
+  bindOpen(list, ".dev[data-ip]");
+}
+function bindOpen(root, sel) {
+  root.querySelectorAll(sel).forEach(el => {
+    el.onclick = () => select(el.dataset.ip, el);
+    el.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); select(el.dataset.ip, el); } };
   });
-  renderDetail();
 }
 
+// ---- devices table -----------------------------------------------------
+const COLS = [
+  { k: "name", l: "w_c_name", v: d => nameOf(d).toLowerCase() },
+  { k: "type", l: "w_c_type", v: d => typeLabel(d.device_type), cls: "hide-sm" },
+  { k: "room", l: "w_c_room", v: d => d.room || "~", rooms: true },
+  { k: "ip", l: "w_c_ip", v: d => d.ip.split(".").map(x => x.padStart(3, "0")).join(".") },
+  { k: "vendor", l: "w_c_vendor", v: d => (d.vendor || "~").toLowerCase(), cls: "hide-sm" },
+  { k: "ping", l: "w_c_ping", v: d => d.rtt_ms ?? 1e9, num: true },
+  { k: "down", l: "w_c_down", v: d => -(d.rx_bps ?? -1), num: true },
+  { k: "up", l: "w_c_up", v: d => -(d.tx_bps ?? -1), num: true, cls: "hide-sm" },
+  { k: "status", l: "w_c_status", v: d => ["new", "unknown", "self", "known"].indexOf(status(d)) },
+];
+const FILTERS = { all: () => true, unknown: d => status(d) === "unknown", new: d => d.is_new, named: d => !!d.label };
+function renderDevices() {
+  const devs = devices(), chips = document.getElementById("chips");
+  chips.innerHTML = Object.keys(FILTERS).map(k =>
+    `<button data-f="${k}" aria-pressed="${devFilter === k}">${esc(t("w_f_" + k))} <b>${devs.filter(FILTERS[k]).length}</b></button>`).join("");
+  chips.querySelectorAll("button").forEach(b => b.onclick = () => { devFilter = b.dataset.f; renderDevices(); });
+  const cols = COLS.filter(c => !c.rooms || roomsOn()), f = (document.getElementById("filter2").value || "").toLowerCase();
+  let rows = devs.filter(FILTERS[devFilter]).filter(d => matches(d, f));
+  const sc = cols.find(c => c.k === sortKey);
+  if (sc) rows = rows.slice().sort((a, b) => { const x = sc.v(a), y = sc.v(b); return (x < y ? -1 : x > y ? 1 : 0) * sortDir; });
+  const measured = !!(S.result && S.result.bandwidth_source);
+  const cell = (c, d) => {
+    if (c.k === "name") return `<td><div class="cell">${svgGlyph(d.device_type, 18)}<span>${esc(nameOf(d))}</span></div></td>`;
+    if (c.k === "type") return `<td class="hide-sm">${esc(typeLabel(d.device_type))}${d.type_confidence && d.device_type !== "unknown" ? `<span class="conf">${esc(t("conf_" + d.type_confidence))}</span>` : ""}</td>`;
+    if (c.k === "room") return `<td>${d.room ? esc(d.room) : na("-")}</td>`;
+    if (c.k === "ip") return `<td class="mono">${esc(d.ip)}</td>`;
+    if (c.k === "vendor") return `<td class="hide-sm">${d.vendor ? esc(d.vendor) : na(d.randomized_mac ? t("w_private") : "-")}</td>`;
+    if (c.k === "ping") return `<td class="num">${d.rtt_ms != null ? esc(ms(d.rtt_ms)) : na("-")}</td>`;
+    if (c.k === "down") return `<td class="num">${d.rx_bps != null ? esc(rate(d.rx_bps)) : na("-")}</td>`;
+    if (c.k === "up") return `<td class="num hide-sm">${d.tx_bps != null ? esc(rate(d.tx_bps)) : na("-")}</td>`;
+    const st = status(d); return `<td><span class="st ${st}">${esc(statusText(st))}</span></td>`;
+  };
+  document.getElementById("devtable").innerHTML =
+    `<thead><tr>${cols.map(c => `<th class="${c.num ? "num " : ""}${c.cls || ""}" ${sortKey === c.k ? `aria-sort="${sortDir > 0 ? "ascending" : "descending"}"` : ""}><button data-k="${c.k}">${esc(t(c.l))}</button></th>`).join("")}</tr></thead>` +
+    `<tbody>${rows.map(d => `<tr data-ip="${esc(d.ip)}" tabindex="0" class="${selected === d.ip ? "sel" : ""}">${cols.map(c => cell(c, d)).join("")}</tr>`).join("") ||
+      `<tr><td colspan="${cols.length}" class="na">-</td></tr>`}</tbody>`;
+  document.querySelectorAll("#devtable th button").forEach(b => b.onclick = () => {
+    if (sortKey === b.dataset.k) sortDir = -sortDir; else { sortKey = b.dataset.k; sortDir = 1; }
+    renderDevices(); const again = document.querySelector(`#devtable th button[data-k="${sortKey}"]`); if (again) again.focus();
+  });
+  bindOpen(document.getElementById("devtable"), "tbody tr[data-ip]");
+  document.getElementById("devnote").textContent = t("w_devnote");
+}
+
+// ---- rooms (kos preset) ------------------------------------------------
+function renderRooms() {
+  const devs = devices(), measured = !!(S.result && S.result.bandwidth_source), names = S.rooms || [];
+  const by = new Map(names.map(r => [r, []]));
+  for (const d of devs) if (d.room) { if (!by.has(d.room)) by.set(d.room, []); by.get(d.room).push(d); }
+  const rooms = [...by.entries()], on = rooms.filter(([, ds]) => ds.length).length;
+  let busiest = null;
+  if (measured) for (const [r, ds] of rooms) { const tt = totals(ds); if (tt && (!busiest || tt.rx > busiest.rx)) busiest = { r, rx: tt.rx }; }
+  document.getElementById("roomtiles").innerHTML = rooms.length ?
+    tile(t("w_k_rooms_on"), `${on}<small>${esc(t("w_k_rooms_of", { n: rooms.length }))}</small>`, on ? "ok" : "") +
+    tile(t("w_k_busiest"), busiest && busiest.rx > 0 ? `${esc(busiest.r)}<small>↓ ${esc(rate(busiest.rx))}</small>` : esc(measured ? "-" : t("w_na_traffic")), busiest && busiest.rx > 0 ? "" : "na") +
+    tile(t("w_unassigned"), String(devs.filter(d => !d.room && !d.is_gateway && !d.is_self).length)) : "";
+  document.getElementById("roomtiles").hidden = !rooms.length;
+  document.getElementById("roomgrid").innerHTML = rooms.length ? rooms.map(([r, ds]) => {
+    const tt = measured ? totals(ds) : null;
+    const rateLine = !ds.length ? "" : tt ? `<div class="rate">↓ ${esc(rate(tt.rx))} <small>↑ ${esc(rate(tt.tx))}</small></div>` : `<p class="note na">${esc(t("w_room_bw_na"))}</p>`;
+    return `<div class="room ${ds.length ? "" : "off"}"><h3><span>${esc(r)}</span><span class="st ${ds.length ? "known" : "off"}">${esc(ds.length ? t("w_room_online") : t("w_room_off"))}</span></h3>
+      ${ds.length ? `<div class="sub">${esc(ds.length === 1 ? t("w_room_device") : t("w_room_devices", { n: ds.length }))}</div>` : ""}${rateLine}
+      <ul>${ds.map(d => `<li data-ip="${esc(d.ip)}" tabindex="0" role="button"><span>${esc(nameOf(d))}</span><span>${d.rx_bps != null ? "↓" + esc(rate(d.rx_bps)) : ""}</span></li>`).join("")}</ul></div>`;
+  }).join("") : `<div class="emptybox">${esc(t("w_rooms_none"))} <code>wifiwho rooms set &lt;MAC&gt; &lt;room&gt;</code></div>`;
+  bindOpen(document.getElementById("roomgrid"), "li[data-ip]");
+  const loose = devs.filter(d => !d.room && !d.is_gateway && !d.is_self);
+  document.getElementById("unassigned").innerHTML = loose.length && rooms.length ?
+    `<h3>${esc(t("w_unassigned"))}</h3><div class="tags">${loose.map(d => `<button data-ip="${esc(d.ip)}">${esc(nameOf(d))}</button>`).join("")}</div>` : "";
+  bindOpen(document.getElementById("unassigned"), "button[data-ip]");
+}
+
+// ---- path to the internet -------------------------------------------------
+const HOP_GLYPH = { you: "computer", router: "router", lan: "nas", cgnat: "ap", isp: "ap", none: "unknown", internet: "ap" };
+function hopBox(kind, title, ip, extra = "") {
+  return `<div class="hop ${kind === "none" ? "none" : ""} ${kind === "you" ? "here" : ""}"><div class="g">${svgGlyph(HOP_GLYPH[kind] || "unknown", 18)}<span>${esc(extra)}</span></div>
+    <div class="t">${esc(title)}</div>${ip ? `<div class="ip">${esc(ip)}</div>` : ""}</div>`;
+}
+const linkBox = (txt, measured) => `<div class="link"><span class="${measured ? "" : "na"}">${esc(txt)}</span></div>`;
+function renderPath() {
+  const res = S.result, P = S.path, btn = document.getElementById("tracebtn");
+  btn.disabled = !S.can_trace || !!S.tracing;
+  btn.querySelector("span").textContent = S.tracing ? t("w_tracing") : t("w_trace");
+  const me = res ? res.devices.find(d => d.is_self) : null, g = res ? res.devices.find(d => d.is_gateway) : null;
+  let html = `<div class="chain">` + hopBox("you", t("w_hop_you"), me ? me.ip : "", "");
+  if (!P || !P.hops || !P.hops.length) {
+    html += linkBox(g && g.rtt_ms != null ? ms(g.rtt_ms) : t("w_not_measured"), g && g.rtt_ms != null) +
+      hopBox("router", g ? (g.label || g.hostname || t("w_hop_router")) : t("w_hop_router"), res ? res.gateway : "", t("w_hop_router")) +
+      linkBox(t("w_not_measured"), false) + hopBox("none", t("w_hop_internet"), "", "");
+  } else {
+    for (const h of P.hops) {
+      const title = h.kind === "router" && g ? (g.label || g.hostname || t("w_hop_router")) : t("w_hop_" + h.kind);
+      html += linkBox(h.rtt_ms != null ? ms(h.rtt_ms) : t("w_not_measured"), h.rtt_ms != null) +
+        hopBox(h.kind, title, h.ip, t("w_hop_n", { n: h.n }));
+    }
+    html += linkBox(t("w_beyond", { n: P.max }), false) + hopBox("none", t("w_hop_internet"), "", "");
+  }
+  html += `</div>`;
+  if (P && P.error) html = `<div class="emptybox">${esc(t(P.error))}</div>` + html;
+  else if (!P) html += `<p class="foot">${esc(t("w_path_never"))}</p>`;
+  if (res) {
+    const groups = {};
+    for (const d of res.devices) if (!d.is_gateway && !d.is_self) (groups[d.device_type] = groups[d.device_type] || []).push(d);
+    const tot = res.bandwidth_source ? totals(res.devices) : null;
+    html += `<div class="intro" style="margin-top:22px"><h2 style="font-size:15px">${esc(t("w_lan_h"))}</h2><p>${esc(tot ? t("w_lan_total", { rx: rate(tot.rx), tx: rate(tot.tx) }) : t("w_lan_bw_na"))}</p></div>`;
+    html += `<div class="lan">${ORDER.filter(k => groups[k]).map(k => `<div class="grp">${svgGlyph(k, 22)}<div><b>${groups[k].length}</b> ${esc(typeLabel(k))}
+      <div class="sub">${esc(groups[k].slice(0, 3).map(nameOf).join(", "))}${groups[k].length > 3 ? "…" : ""}</div></div></div>`).join("")}</div>`;
+    html += `<p class="foot">${esc(t("w_lan_note"))}</p>`;
+  }
+  document.getElementById("pathview").innerHTML = html;
+  document.getElementById("pathnote").textContent = P && P.hops && P.hops.length ? t("w_traced_at", { t: fmtTime(P.at), tool: P.tool }) + (P.demo ? " " + t("w_demo") + "." : "") : "";
+}
+document.getElementById("tracebtn").onclick = async () => {
+  const r = await post("/api/path");
+  if (r.status === 429) document.getElementById("pathnote").textContent = t("w_path_busy");
+  setTimeout(load, 300);
+};
+
+// ---- history ------------------------------------------------------------
+async function loadHistory(force) {
+  if (!force && HIST && Date.now() - histAt < 60000 && HIST.hours === histHours) return;
+  histAt = Date.now();
+  try {
+    const r = await fetch("/api/history?hours=" + histHours, { cache: "no-store" });
+    if (r.status === 401) { showLogin(t("w_session_over")); return; }
+    HIST = await r.json();
+  } catch (e) { HIST = { available: false, error: String(e) }; }
+  if (view === "history") renderHistory();
+}
+function chart(points, get, opts) {
+  const W = 600, H = 160, L = 34, B = 18, T = 6;
+  if (!points.length) return `<svg viewBox="0 0 ${W} ${H}"></svg>`;
+  const t0 = points[0].ts, t1 = Math.max(points[points.length - 1].ts, t0 + 1);
+  const vals = points.map(get).filter(v => v != null), max = Math.max(opts.min || 1, ...vals) * 1.1;
+  const X = ts => L + (W - L - 4) * (ts - t0) / (t1 - t0), Y = v => T + (H - T - B) * (1 - v / max);
+  let d = "", area = "", pen = false;
+  for (const p of points) {
+    const v = get(p);
+    if (v == null) { pen = false; continue; }
+    d += (pen ? "L" : "M") + X(p.ts).toFixed(1) + " " + Y(v).toFixed(1); pen = true;
+  }
+  if (opts.area && vals.length) area = `<path class="ar" d="M${X(points[0].ts)} ${Y(0)}${points.filter(p => get(p) != null).map(p => "L" + X(p.ts).toFixed(1) + " " + Y(get(p)).toFixed(1)).join("")}L${X(points[points.length - 1].ts)} ${Y(0)}Z"/>`;
+  const gaps = opts.gaps ? points.filter(opts.gaps).map(p => `<rect class="gap" x="${(X(p.ts) - 1.5).toFixed(1)}" y="${H - B - 6}" width="3" height="6"/>`).join("") : "";
+  const ticks = [0, 0.5, 1].map(f => { const v = max / 1.1 * f; return `<line class="grid" x1="${L}" x2="${W - 4}" y1="${Y(v)}" y2="${Y(v)}"/><text class="ax" x="${L - 6}" y="${Y(v) + 3}" text-anchor="end">${opts.fmt(v)}</text>`; }).join("");
+  const xt = [0, 0.25, 0.5, 0.75, 1].map(f => { const ts = t0 + (t1 - t0) * f; return `<text class="ax" x="${X(ts)}" y="${H - 4}" text-anchor="${f === 0 ? "start" : f === 1 ? "end" : "middle"}">${esc(histHours > 24 ? fmtDate(ts) : fmtTime(ts))}</text>`; }).join("");
+  return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="${esc(opts.label)}">${ticks}${area}<path class="ln" d="${d}"/>${gaps}${xt}</svg>`;
+}
+function renderHistory() {
+  const box = document.getElementById("histview"), sub = document.getElementById("histsub");
+  document.querySelectorAll("#rangeseg button").forEach(b => { b.classList.toggle("on", +b.dataset.h === histHours); b.setAttribute("aria-pressed", +b.dataset.h === histHours); });
+  if (!HIST) { box.innerHTML = `<p class="foot">${esc(t("w_loading"))}</p>`; loadHistory(); return; }
+  if (!HIST.available || !HIST.scans) {
+    sub.textContent = "";
+    box.innerHTML = `<div class="emptybox"><h3>${esc(t("w_hist_none_h"))}</h3>${esc(t("w_hist_none"))} <code>wifiwho monitor --init</code>, ${esc(t("w_hist_none2"))} <code>wifiwho monitor</code> ${esc(t("w_hist_none3"))}</div>`;
+    return;
+  }
+  sub.textContent = t("w_hist_sub", { n: HIST.scans, t: fmtDate(HIST.points.length ? HIST.points[0].ts : HIST.since) }) + (HIST.demo ? " " + t("w_hist_demo") : "");
+  const pts = HIST.points, up = HIST.router_uptime;
+  let html = `<div class="tiles wide">` +
+    tile(t("w_k_uptime"), up != null ? `${up}<small>%</small>` : esc(t("w_none_yet")), up == null ? "na" : up >= 99 ? "ok" : "warn") +
+    tile(t("w_k_avgping"), HIST.router_rtt_ms != null ? esc(ms(HIST.router_rtt_ms)) : esc(t("w_na_ping")), HIST.router_rtt_ms != null ? "" : "na") +
+    tile(t("w_k_scans"), String(HIST.scans)) + `</div>`;
+  html += `<div class="charts"><div class="chart"><h3>${esc(t("w_ch_devices"))}</h3><p>${esc(t("w_ch_devices_sub"))}</p>` +
+    chart(pts, p => p.devices, { min: 4, area: true, fmt: v => Math.round(v), label: t("w_ch_devices") }) + `</div>` +
+    `<div class="chart"><h3>${esc(t("w_ch_ping"))}</h3><p>${esc(t("w_ch_ping_sub"))}</p>` +
+    chart(pts, p => p.router_rtt_ms, { min: 2, fmt: v => v < 10 ? v.toFixed(1) : Math.round(v), gaps: p => !p.router_up, label: t("w_ch_ping") }) + `</div></div>`;
+  const rows = HIST.devices.map(d => {
+    const live = devices().find(x => x.mac && x.mac.toLowerCase() === d.mac) || null;
+    const name = live ? nameOf(live) : (d.name || typeLabel(d.type || "unknown"));
+    return `<tr ${live ? `data-ip="${esc(live.ip)}" tabindex="0"` : ""}><td><div class="cell">${svgGlyph(d.type || "unknown", 18)}<span>${esc(name)}</span></div></td>
+      <td class="mono hide-sm">${esc(d.ip)}</td>
+      <td><div style="display:flex;align-items:center;gap:10px"><div class="bar100 ${d.uptime < 90 ? "w" : ""}"><i style="width:${Math.max(0, Math.min(100, d.uptime || 0))}%"></i></div><span class="mono">${d.uptime != null ? d.uptime + "%" : "-"}</span></div></td>
+      <td class="num">${d.rtt_ms != null ? esc(ms(d.rtt_ms)) : na("-")}</td><td class="mono hide-sm">${esc(fmtDate(d.last))}</td></tr>`;
+  }).join("");
+  html += `<div class="intro"><h2 style="font-size:15px">${esc(t("w_up_h"))}</h2></div><div class="tablewrap"><table><thead><tr>
+    <th><button>${esc(t("w_c_name"))}</button></th><th class="hide-sm"><button>${esc(t("w_c_ip"))}</button></th><th><button>${esc(t("w_c_uptime"))}</button></th>
+    <th class="num"><button>${esc(t("w_c_avg"))}</button></th><th class="hide-sm"><button>${esc(t("w_c_last"))}</button></th></tr></thead><tbody>${rows}</tbody></table></div>
+    <p class="foot">${esc(t("w_up_note"))}</p>`;
+  box.innerHTML = html;
+  box.querySelectorAll("th button").forEach(b => b.tabIndex = -1);
+  bindOpen(box, "tbody tr[data-ip]");
+}
+document.querySelectorAll("#rangeseg button").forEach(b => b.onclick = () => { histHours = +b.dataset.h; HIST = null; renderHistory(); });
+
+// ---- detail drawer ------------------------------------------------------
+let opener = null;
 function renderDetail() {
-  const box = document.getElementById("detail"), d = devices().find(x => x.ip === selected);
-  if (!d) { box.style.display = "none"; return; }
-  box.style.display = "block";
+  const drawer = document.getElementById("drawer"), box = document.getElementById("detail"), d = devices().find(x => x.ip === selected);
+  if (!d) { closeDrawer(false); return; }
+  if (box.contains(document.activeElement) && document.activeElement.tagName === "INPUT") return; // don't wipe what they're typing
   const row = (k, v) => v ? `<dt>${esc(t(k))}</dt><dd>${esc(v)}</dd>` : "";
   const seen = d.first_seen ? new Date(d.first_seen * 1000).toLocaleString(lang === "id" ? "id-ID" : undefined) : "";
   const bw = d.rx_bps != null ? `↓ ${rate(d.rx_bps)}  ↑ ${rate(d.tx_bps)}` : "";
   const type = typeLabel(d.device_type) + (d.type_confidence ? " · " + t("conf_" + d.type_confidence) : "");
   const src = d.name_source ? (SOURCES[d.name_source] || t(d.name_source)) : "";
-  box.innerHTML = `<div class="title">${svgGlyph(d.device_type, 20)}<span>${esc(nameOf(d))}</span></div><dl>` +
+  const st = status(d), editable = d.mac && !S.result.demo;
+  box.innerHTML = `<div class="title" id="dtitle">${svgGlyph(d.device_type, 22)}<span>${esc(nameOf(d))}</span></div>
+    <p class="lead"><span class="st ${st}">${esc(statusText(st))}</span> · ${esc(type)}</p><dl>` +
     row("col_ip", d.ip) + row("w_mac", d.mac + (d.randomized_mac ? " (" + t("w_private") + ")" : "")) + row("w_vendor", d.vendor) +
-    row("w_model", d.model) + row("name_from", src) +
-    row("col_type", type) + row("w_reason", d.type_reason) + row("w_ai", d.ai_guess) +
-    row("w_ports", (d.open_ports || []).join(", ")) + row("w_traffic", bw) + row("w_seen", seen) +
+    row("w_model", d.model) + row("name_from", src) + row("w_room", d.room) +
+    row("w_reason", d.type_reason) + row("w_ai", d.ai_guess) +
+    row("w_ports", (d.open_ports || []).join(", ")) + row("w_ping", d.rtt_ms != null ? ms(d.rtt_ms) : (d.is_self ? "" : t("w_na_ping"))) +
+    row("w_traffic", bw) + row("w_seen", seen) +
     row("evi_last_seen", d.last_seen ? new Date(d.last_seen * 1000).toLocaleString(lang === "id" ? "id-ID" : undefined) : "") +
     row("w_back", d.back_after_days ? t("w_days").replace("{d}", d.back_after_days) : "") + `</dl>` + evidenceBlock(d) +
-    (d.mac && !S.result.demo && !canEdit() ? `<p class="note">${esc(t("w_viewer_only"))}</p>` : "") +
-    (d.mac && !S.result.demo && canEdit() ? `<form id="lf"><input id="lname" maxlength="60" aria-label="${esc(t("w_label"))}" placeholder="${esc(t("w_label"))}" value="${esc(d.label)}"><button>${esc(t("w_save"))}</button></form>` : "");
+    (editable && !canEdit() ? `<p class="note">${esc(t("w_viewer_only"))}</p>` : "") +
+    (editable && canEdit() ? `<div class="forms"><form id="lf"><input id="lname" maxlength="60" aria-label="${esc(t("w_label"))}" placeholder="${esc(t("w_label"))}" value="${esc(d.label)}"><button>${esc(t("w_save"))}</button></form>` +
+      (roomsOn() ? `<form id="rf"><input id="rname" maxlength="40" list="roomlist" aria-label="${esc(t("w_room_field"))}" placeholder="${esc(t("w_room_ph"))}" value="${esc(d.room)}"><button>${esc(t("w_room_save"))}</button></form>
+        <datalist id="roomlist">${(S.rooms || []).map(r => `<option value="${esc(r)}">`).join("")}</datalist>` : "") + `</div>` : "");
   const lf = document.getElementById("lf");
-  if (lf) lf.onsubmit = async (e) => { e.preventDefault(); await post("/api/known", { mac: d.mac, name: document.getElementById("lname").value }); load(); };
+  if (lf) lf.onsubmit = async (e) => { e.preventDefault(); const v = document.getElementById("lname").value; document.activeElement.blur(); await post("/api/known", { mac: d.mac, name: v }); load(); };
+  const rf = document.getElementById("rf");
+  if (rf) rf.onsubmit = async (e) => { e.preventDefault(); const v = document.getElementById("rname").value; document.activeElement.blur(); await post("/api/room", { mac: d.mac, room: v }); load(); };
+  if (drawer.hidden) {
+    drawer.hidden = false; document.getElementById("scrim").hidden = !matchMedia("(max-width: 900px)").matches;
+    document.getElementById("dclose").focus();
+  }
 }
-const EV_ORDER = ["ip", "mac", "vendor", "name", "model", "type", "ports", "traffic", "role"];
+function closeDrawer(restore = true) {
+  const drawer = document.getElementById("drawer");
+  if (drawer.hidden) return;
+  drawer.hidden = true; document.getElementById("scrim").hidden = true;
+  if (selected) { selected = null; render(); }
+  if (restore && opener && document.body.contains(opener)) opener.focus();
+}
+document.getElementById("dclose").onclick = () => closeDrawer();
+document.getElementById("scrim").onclick = () => closeDrawer();
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape") { const m = document.getElementById("more"); if (m.open) { m.open = false; return; } closeDrawer(); }
+});
+const EV_ORDER = ["ip", "mac", "vendor", "name", "model", "vendor_class", "type", "ports", "latency", "traffic", "role"];
 function evidenceBlock(d) {
   const ev = (d.evidence || []).slice().sort((a, b) => (EV_ORDER.indexOf(a.field) - EV_ORDER.indexOf(b.field)) || (a.at - b.at));
   if (!ev.length) return `<details class="ev"><summary>${esc(t("evi_title"))}</summary><p>${esc(t("evi_none"))}</p></details>`;
@@ -411,7 +907,7 @@ function evidenceBlock(d) {
     (S.result.demo ? `<p>${esc(t("evi_demo"))}</p>` : "") +
     `<ul aria-label="${esc(t("evi_title"))}">${rows}</ul><p>${esc(t("evi_hint"))}</p></details>`;
 }
-function select(ip) { selected = selected === ip ? null : ip; render(); }
+function select(ip, el) { opener = el || null; selected = ip; render(); }
 
 // ---- radar ---------------------------------------------------------------
 const ORDER = ["computer", "phone", "tablet", "tv", "media", "speaker", "console", "iot", "camera", "printer", "nas", "ap", "router", "unknown"];
@@ -631,8 +1127,61 @@ document.getElementById("filter").oninput = e => { filterText = e.target.value; 
 document.querySelectorAll("#langseg button").forEach(b => b.onclick = () => {
   lang = b.dataset.lang; try { localStorage.setItem("womw-lang", lang); } catch (e) {} applyLang();
 });
+document.getElementById("filter2").oninput = () => renderDevices();
+
+// ---- views and theme ------------------------------------------------------
+function setView(v, focusTab) {
+  if (!VIEWS.includes(v)) v = "overview";
+  if (v !== view) closeDrawer(false);
+  view = v;
+  VIEWS.forEach(k => { document.getElementById("v-" + k).hidden = k !== v; });
+  document.querySelectorAll("#tabs button").forEach(b => {
+    const on = b.dataset.view === v;
+    b.setAttribute("aria-selected", on); b.tabIndex = on ? 0 : -1;
+    if (on && focusTab) b.focus();
+  });
+  if (location.hash.slice(1) !== v) history.replaceState(null, "", v === "overview" ? location.pathname : "#" + v);
+  if (v === "history") loadHistory();
+  render();
+}
+document.querySelectorAll("#tabs button").forEach(b => {
+  b.onclick = () => setView(b.dataset.view);
+  b.onkeydown = e => {
+    if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+    const tabs = [...document.querySelectorAll("#tabs button")].filter(x => !x.hidden), i = tabs.indexOf(b);
+    setView(tabs[(i + (e.key === "ArrowRight" ? 1 : tabs.length - 1)) % tabs.length].dataset.view, true);
+  };
+});
+window.addEventListener("hashchange", () => setView(location.hash.slice(1)));
+document.querySelectorAll('#tabs button').forEach(b => b.setAttribute("aria-controls", "v-" + b.dataset.view));
+
+const THEMES = ["auto", "light", "dark"];
+const THEME_ICON = {
+  auto: '<path d="M12 3a9 9 0 1 0 0 18z" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="9"/>',
+  light: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+  dark: '<path d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5a8.5 8.5 0 1 0 11 11z"/>',
+};
+let theme = "auto";
+try { theme = localStorage.getItem("womw-theme") || "auto"; } catch (e) {}
+function applyTheme() {
+  if (!THEMES.includes(theme)) theme = "auto";
+  if (theme === "auto") document.documentElement.removeAttribute("data-theme"); else document.documentElement.dataset.theme = theme;
+  const b = document.getElementById("theme"), label = t("w_theme_" + theme);
+  b.innerHTML = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true">${THEME_ICON[theme]}</svg>`;
+  b.setAttribute("aria-label", label); b.title = label;
+  readColors(); layoutKey = "";
+}
+document.getElementById("theme").onclick = () => {
+  theme = THEMES[(THEMES.indexOf(theme) + 1) % THEMES.length];
+  try { localStorage.setItem("womw-theme", theme); } catch (e) {}
+  applyTheme();
+};
+if (window.matchMedia) matchMedia("(prefers-color-scheme: light)").addEventListener("change", () => applyTheme());
+document.getElementById("more").addEventListener("click", e => { if (e.target.tagName === "A") document.getElementById("more").open = false; });
+document.addEventListener("click", e => { const m = document.getElementById("more"); if (m.open && !m.contains(e.target)) m.open = false; });
+
 new ResizeObserver(resize).observe(canvas);
-resize(); boot(); requestAnimationFrame(draw);
+applyTheme(); setView(location.hash.slice(1) || "overview"); resize(); boot(); requestAnimationFrame(draw);
 </script>
 </body>
 </html>

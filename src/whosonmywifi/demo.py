@@ -35,6 +35,25 @@ _DEMO = [
 _DEMO_VENDOR_CLASS = {"192.168.88.10": "MSFT 5.0", "192.168.88.21": "android-dhcp-14", "192.168.88.23": "android-dhcp-15"}
 
 
+# Ping times in ms as a scan would measure them. None: this device doesn't answer ping (iPhones and many IoT parts).
+_DEMO_RTT = {
+    "192.168.88.1": 1.4, "192.168.88.11": 4.2, "192.168.88.21": 38.0, "192.168.88.22": None, "192.168.88.23": 61.0,
+    "192.168.88.30": 3.1, "192.168.88.31": 5.6, "192.168.88.40": 24.0, "192.168.88.41": 7.9, "192.168.88.50": 2.7,
+    "192.168.88.66": 18.0, "192.168.88.77": 6.3,
+}  # fmt: skip
+
+# Kos preset: which room each device belongs to. Room 6 has nothing online, to show an empty room.
+_DEMO_ROOMS = {
+    "192.168.88.10": 1, "192.168.88.11": 2, "192.168.88.22": 2, "192.168.88.21": 3,
+    "192.168.88.23": 4, "192.168.88.77": 4, "192.168.88.66": 5,
+}  # fmt: skip
+DEMO_EMPTY_ROOMS = (6,)
+
+
+def room_name(n: int, lang: str) -> str:
+    return f"Kamar {n}" if lang == "id" else f"Room {n}"
+
+
 def _pick(label, lang: str) -> str:
     if isinstance(label, tuple):
         return label[1] if lang == "id" else label[0]
@@ -67,7 +86,7 @@ def _demo_evidence(d: Device, at: float) -> None:
         d.add_evidence("name", d.label, "label", "demo", at)
 
 
-def demo_result(lang: str = "en", seed: int | None = None, with_bandwidth: bool = True) -> ScanResult:
+def demo_result(lang: str = "en", seed: int | None = None, with_bandwidth: bool = True, preset: str = "home") -> ScanResult:
     rnd = random.Random(seed)
     now = time.time()
     devices = []
@@ -91,7 +110,14 @@ def demo_result(lang: str = "en", seed: int | None = None, with_bandwidth: bool 
             jitter = 0.7 + rnd.random() * 0.6
             d.rx_bps = rx * 1_000_000 * jitter
             d.tx_bps = tx * 1_000_000 * jitter
+        rtt = _DEMO_RTT.get(ip)
+        if rtt is not None:
+            d.rtt_ms = round(rtt * (0.8 + rnd.random() * 0.5), 1)
+        if preset == "kos" and ip in _DEMO_ROOMS:
+            d.room = room_name(_DEMO_ROOMS[ip], lang)
         _demo_evidence(d, now - rnd.randint(1, 40))
+        if d.rtt_ms is not None:
+            d.add_evidence("latency", f"{d.rtt_ms:g} ms", "ping", "demo", now - rnd.randint(1, 40))
         devices.append(d)
     return ScanResult(
         network="192.168.88.0/24",
@@ -106,3 +132,43 @@ def demo_result(lang: str = "en", seed: int | None = None, with_bandwidth: bool 
         demo=True,
         gone=[{"mac": "02:00:5e:00:00:99", "name": "Laptop Papa" if lang == "id" else "Dad's laptop"}],
     )
+
+
+# Which demo devices are home at which hour (0-23), for the History view. Everything else is always on.
+_AWAY = {
+    "192.168.88.10": range(8, 17),  # laptop goes to the office
+    "192.168.88.11": range(7, 15),
+    "192.168.88.21": range(9, 12),
+    "192.168.88.23": range(7, 14),  # school
+    "192.168.88.77": range(0, 15),  # console only on in the evening
+}
+
+
+def demo_history(lang: str = "en", hours: int = 24, step_minutes: int = 10, preset: str = "home") -> dict:
+    """A day of made-up scans run through the real History code, so the History view shows what a monitor
+    would record. Marked demo throughout."""
+    from .history import History
+
+    rnd = random.Random(7)
+    hist = History(":memory:")
+    now = time.time()
+    steps = max(1, hours * 60 // step_minutes)
+    for i in range(steps, 0, -1):
+        at = now - i * step_minutes * 60
+        hour = time.localtime(at).tm_hour
+        res = demo_result(lang, seed=i, with_bandwidth=True, preset=preset)
+        res.started_at = at
+        keep = []
+        for d in res.devices:
+            if d.ip.endswith(".66") and i > 2:
+                continue  # the unknown device only just showed up
+            if hour in _AWAY.get(d.ip, ()) or (d.ip.endswith(".41") and 3 <= hour < 4) or (d.is_gateway and i in (51, 52)):
+                continue
+            if d.rtt_ms is not None and d.is_gateway and 19 <= hour < 21:
+                d.rtt_ms = round(d.rtt_ms * (6 + rnd.random() * 4), 1)  # an evening slowdown on the router
+            keep.append(d)
+        res.devices = keep
+        hist.record_scan("demo", res)
+    out = hist.overview(now - hours * 3600)
+    hist.close()
+    return out

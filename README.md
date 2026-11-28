@@ -58,6 +58,9 @@ docker run --rm --network host wifiwho
 ```bash
 wifiwho                         # scan now, print a table
 wifiwho web                     # live map at http://127.0.0.1:8787
+wifiwho web --preset kos        # boarding house view: rooms first
+wifiwho rooms set 9c:2e:a1:5a:6b:21 Room 3   # put a device in a room
+wifiwho path                    # the first 4 hops to the internet, with times
 wifiwho watch --notify          # alert me when a new device joins
 wifiwho watch --offline-alert   # ...and when a device I named drops off
 wifiwho speedtest               # test the internet speed, keep a history
@@ -91,6 +94,25 @@ A type ending in ? is a weak guess (only one hint, like the vendor or a private 
 
 `✓` named · `•` this computer · `?` not named yet · `!` never seen before on this network.
 The first scan of a network only learns what's there, so nothing is "new" until the second scan.
+
+## The dashboard
+
+`wifiwho web` opens five views. Each shows only what was measured; anything that wasn't is marked as unavailable.
+
+- **Overview:** the map, a few numbers and the device list. Tap a device for its details and where each fact came
+  from.
+- **Devices:** a sortable table with filters (new, unknown, private MAC, offline).
+- **Rooms:** for kos and shared houses (`--preset kos`). Which rooms have a device online, and each room's usage
+  when a MikroTik router measures it. Only amounts, never what anyone opens. Admins set rooms in a device's details
+  or with `wifiwho rooms`.
+- **Path:** this computer > your router > a modem/ONT in between > your ISP, from your system's `traceroute`
+  (`tracert` on Windows) when you press **Trace the path**. At most 4 hops, at most once every 20 seconds. A hop
+  that doesn't answer is shown as no answer, not guessed. Which access point each device uses isn't shown yet; that
+  needs SNMP/LLDP (planned).
+- **History:** devices online and router ping over 24 hours or 7 days, with uptime per device, from the scans that
+  `wifiwho monitor` recorded. Nothing is filled in between scans.
+
+Light and dark themes follow your system; the button next to the language switch changes it.
 
 ## How detection works, and its limits
 
@@ -152,8 +174,13 @@ wifiwho users audit                      # who signed in, who renamed what
   with `wifiwho users` on this computer. Changes apply at once, also to people already signed in.
 - **Stored locally:** `users.json` (hashes only, readable by your user only) and `audit.log` in the config folder.
   Install `pip install "whos-on-my-wifi[argon2]"` to hash with argon2id; otherwise scrypt is used.
-- **Still local only:** the dashboard keeps listening on `127.0.0.1`. To reach it from another computer, use an
-  SSH tunnel (`ssh -L 8787:127.0.0.1:8787 you@that-computer`).
+- **Local by default:** the dashboard listens on `127.0.0.1`. The simplest way to reach it from another computer is
+  an SSH tunnel (`ssh -L 8787:127.0.0.1:8787 you@that-computer`).
+- **Open to your network (optional):** only in business mode, only over HTTPS with your own certificate, and only on
+  this computer's private address:
+  `wifiwho web --business --lan --tls-cert cert.pem --tls-key key.pem`. Without all three it refuses to start.
+  Use a certificate your devices trust (for example from your company's CA or `mkcert`). Never expose it to the
+  internet.
 - **Sessions** end after 2 hours idle or 12 hours in total, and when the dashboard restarts.
 
 ## Traffic per device (MikroTik)
@@ -222,8 +249,10 @@ Set it once with `WHOSONMYWIFI_AI=ollama`. Pick a model with `--ai-model` or `WH
   read-only.
 - **Secrets stay out of files.** Router, email, Telegram and webhook secrets come from environment variables, never
   from the config file or logs.
-- **Locked-down dashboard.** It listens on `127.0.0.1` only, checks the `Host` header, needs a per-run token for
-  changes and sends strict security headers.
+- **Locked-down dashboard.** It listens on `127.0.0.1` unless you open it to your network in business mode over
+  HTTPS (`--lan`). It checks the `Host` header, needs a per-run token for changes and sends strict security headers.
+- **No secrets in git.** `.gitignore` keeps out `.env` files, keys, certificates, local databases, accounts and
+  logs. Use [`.env.example`](.env.example) as the list of settings. CI runs a secret scan on every push.
 - **Outside connections only when you ask:** the speed test, `update-oui`, alerts you set up, and the optional AI
   guess (which never gets MACs or full IPs).
 - **Checked on every push:** tests on Ubuntu, macOS and Windows, CodeQL code scanning, dependency audits

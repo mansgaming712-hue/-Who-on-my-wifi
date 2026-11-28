@@ -124,13 +124,42 @@ def ping_cmd(ip: str, timeout_s: float = 1.0) -> list[str]:
     return ["ping", "-c", "1", "-W", str(max(1, int(timeout_s))), ip]
 
 
-def ping(ip: str, timeout_s: float = 1.0) -> bool:
+_RTT_RE = re.compile(r"(?:time|zeit|tempo|temps|tiempo|waktu)\s*[=<]\s*([0-9]+(?:[.,][0-9]+)?)\s*ms", re.I)
+
+
+def parse_ping_rtt(text: str) -> float | None:
+    """Round-trip time in milliseconds from one ``ping`` reply, or None if there was no reply line.
+
+    Linux/macOS print ``time=1.23 ms``; Windows prints ``time=1ms`` or ``time<1ms`` (counted as 1 ms there, since
+    Windows doesn't measure below one millisecond)."""
+    m = _RTT_RE.search(text or "")
+    if not m:
+        return None
+    try:
+        v = float(m.group(1).replace(",", "."))
+    except ValueError:
+        return None
+    if "<" in m.group(0):
+        v = max(v, 1.0)
+    return round(v, 2) if 0 <= v < 60_000 else None
+
+
+def ping_rtt(ip: str, timeout_s: float = 1.0) -> tuple[bool, float | None]:
+    """(answered, round-trip ms). The time is None when the reply didn't include one."""
     try:
         flags = 0x08000000 if sys.platform == "win32" else 0
-        r = subprocess.run(ping_cmd(ip, timeout_s), capture_output=True, timeout=timeout_s + 2, creationflags=flags)
-        return r.returncode == 0
+        r = subprocess.run(
+            ping_cmd(ip, timeout_s), capture_output=True, text=True, errors="replace", timeout=timeout_s + 2, creationflags=flags
+        )
     except (OSError, subprocess.SubprocessError):
-        return False
+        return False, None
+    if r.returncode != 0:
+        return False, None
+    return True, parse_ping_rtt(r.stdout)
+
+
+def ping(ip: str, timeout_s: float = 1.0) -> bool:
+    return ping_rtt(ip, timeout_s)[0]
 
 
 def udp_poke(ip: str) -> None:
@@ -145,16 +174,17 @@ def udp_poke(ip: str) -> None:
         s.close()
 
 
-def sweep(network: ipaddress.IPv4Network, workers: int = 128, timeout_s: float = 1.0) -> set[str]:
-    """Wake every host in ``network``. Returns IPs that answered ping."""
+def sweep(network: ipaddress.IPv4Network, workers: int = 128, timeout_s: float = 1.0) -> dict[str, float | None]:
+    """Wake every host in ``network``. Returns the IPs that answered ping, each with its measured round-trip time
+    in ms (None when the reply had no time)."""
     hosts = [str(h) for h in network.hosts()]
     for ip in hosts:
         udp_poke(ip)
-    alive: set[str] = set()
+    alive: dict[str, float | None] = {}
     with ThreadPoolExecutor(max_workers=workers) as pool:
-        for ip, ok in zip(hosts, pool.map(lambda h: ping(h, timeout_s), hosts)):
+        for ip, (ok, rtt) in zip(hosts, pool.map(lambda h: ping_rtt(h, timeout_s), hosts)):
             if ok:
-                alive.add(ip)
+                alive[ip] = rtt
     return alive
 
 

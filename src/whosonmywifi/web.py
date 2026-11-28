@@ -1,10 +1,16 @@
-"""Local web dashboard. Binds to 127.0.0.1 only."""
+"""Web dashboard. Binds to 127.0.0.1 by default.
+
+Opening it to other computers on the network is opt-in and only in business mode with HTTPS: ``lan_server()``
+binds to this computer's own private LAN address with the TLS certificate and key the owner provides, and refuses
+anything else (no login, no certificate, a public address). Everyone else reaches it through an SSH tunnel."""
 
 from __future__ import annotations
 
 import hmac
+import ipaddress
 import json
 import secrets
+import ssl
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -21,7 +27,12 @@ from .report import report_svg
 from .store import Store
 
 ALLOWED_HOSTS = ("127.0.0.1", "localhost")
+PRESETS = ("home", "kos")
+TRACE_GAP = 20.0
+MAX_HISTORY_HOURS = 24 * 31
 COOKIE = "wifiwho_sid"
+# A TLS handshake or a request that stalls longer than this frees its thread (only matters when open to the LAN).
+REQUEST_TIMEOUT = 30
 
 
 class Dashboard:
@@ -33,6 +44,10 @@ class Dashboard:
         interval: int = 60,
         on_new: Callable[[list], None] | None = None,
         users: UserStore | None = None,
+        history_fn: Callable[[int], dict | None] | None = None,
+        path_fn: Callable[[str], dict] | None = None,
+        preset: str = "home",
+        extra_rooms: tuple[str, ...] = (),
     ):
         self.scan_fn = scan_fn
         self.store = store
@@ -48,6 +63,18 @@ class Dashboard:
         self.scanning = False
         self.lock = threading.Lock()
         self._wake = threading.Event()
+        # History view: hours -> overview dict, or None when no history has been recorded. None = not available.
+        self.history_fn = history_fn
+        # Path view: runs only when someone presses "Trace the path"; at most one at a time, not more than every 20 s.
+        self.path_fn = path_fn
+        self.path: dict | None = None
+        self.tracing = False
+        self._last_trace = 0.0
+        self.preset = preset if preset in PRESETS else "home"
+        self.extra_rooms = extra_rooms
+        # Set by lan_server(): the LAN address the dashboard answers on, and HTTPS on (cookies get "Secure").
+        self.hosts: tuple[str, ...] = ALLOWED_HOSTS
+        self.secure = False
 
     # scanning ------------------------------------------------------------
     def scan_now(self) -> None:
@@ -75,6 +102,36 @@ class Dashboard:
     def trigger(self) -> None:
         self._wake.set()
 
+    def trace(self) -> bool:
+        """Start one path trace in the background. False when one is running or the last one was under 20 s ago."""
+        if self.path_fn is None:
+            return False
+        with self.lock:
+            if self.tracing or time.time() - self._last_trace < TRACE_GAP:
+                return False
+            self.tracing, self._last_trace = True, time.time()
+        gateway = self.result.gateway if self.result else ""
+        fn = self.path_fn
+
+        def run() -> None:
+            try:
+                self.path = fn(gateway)
+            except Exception:
+                self.path = {"hops": [], "tool": "", "error": "path_failed", "at": time.time()}
+            finally:
+                self.tracing = False
+
+        threading.Thread(target=run, daemon=True).start()
+        return True
+
+    def rooms(self) -> list[str]:
+        names = set(self.extra_rooms)
+        if self.store is not None:
+            names.update(self.store.rooms.values())
+        if self.result:
+            names.update(d.room for d in self.result.devices if d.room)
+        return sorted(names, key=lambda r: (len(r), r.lower()))
+
     # state ---------------------------------------------------------------
     def state(self) -> dict:
         return {
@@ -88,6 +145,12 @@ class Dashboard:
             "icons": ICONS,
             "now": time.time(),
             "business": self.users is not None,
+            "preset": self.preset,
+            "rooms": self.rooms(),
+            "history": self.history_fn is not None,
+            "path": self.path,
+            "tracing": self.tracing,
+            "can_trace": self.path_fn is not None,
         }
 
 
@@ -97,12 +160,18 @@ def make_handler(dash: Dashboard):
     class Handler(BaseHTTPRequestHandler):
         server_version = "whos-on-my-wifi"
 
+        timeout = REQUEST_TIMEOUT
+
         def log_message(self, *args):  # keep the terminal clean
             pass
 
+        def _cookie(self, value: str, max_age: int) -> str:
+            secure = "; Secure" if dash.secure else ""
+            return f"{COOKIE}={value}; HttpOnly; SameSite=Strict; Path=/; Max-Age={max_age}{secure}"
+
         def _host_ok(self) -> bool:
             host = (self.headers.get("Host") or "").rsplit(":", 1)[0].strip("[]")
-            return host in ALLOWED_HOSTS
+            return host in dash.hosts
 
         def _send(self, code: int, body: bytes, ctype: str, extra: dict | None = None):
             self.send_response(code)
@@ -179,10 +248,18 @@ def make_handler(dash: Dashboard):
                         "strings": pre,
                     }
                 )
-            if path in ("/api/state", "/api/report.svg") and not self._allowed():
+            if path in ("/api/state", "/api/report.svg", "/api/history") and not self._allowed():
                 return self._json({"ok": False, "error": "login"}, 401)
             if path == "/api/state":
                 return self._json(dash.state())
+            if path == "/api/history":
+                hours = 24
+                for part in self.path.partition("?")[2].split("&"):
+                    k, _, v = part.partition("=")
+                    if k == "hours" and v.isdigit():
+                        hours = min(MAX_HISTORY_HOURS, max(1, int(v[:5])))
+                data = dash.history_fn(hours) if dash.history_fn else None
+                return self._json({"available": data is not None, "hours": hours, **(data or {})})
             if path == "/api/report.svg":
                 if not dash.result:
                     return self._send(404, b"no scan yet", "text/plain")
@@ -217,14 +294,21 @@ def make_handler(dash: Dashboard):
                 if s:
                     dash.sessions.end(self._sid())
                     audit("logout", s.user, self._client())
-                return self._json({"ok": True}, extra={"Set-Cookie": f"{COOKIE}=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0"})
-            if path in ("/api/scan", "/api/known") and not self._allowed("viewer"):
+                return self._json({"ok": True}, extra={"Set-Cookie": self._cookie("", 0)})
+            if path in ("/api/scan", "/api/known", "/api/path", "/api/room") and not self._allowed("viewer"):
                 return self._json({"ok": False, "error": "login"}, 401)
             if path == "/api/scan":
                 dash.trigger()
                 if dash.users is not None:
                     audit("scan_requested", self._who(), self._client())
                 return self._json({"ok": True})
+            if path == "/api/path":
+                started = dash.trace()
+                if started and dash.users is not None:
+                    audit("path_traced", self._who(), self._client())
+                return self._json({"ok": started, "error": "" if started else "busy"}, 200 if started else 429)
+            if path == "/api/room":
+                return self._room(body)
             if path == "/api/known":
                 if not self._allowed("admin"):
                     if dash.users is not None:
@@ -251,6 +335,28 @@ def make_handler(dash: Dashboard):
                 return self._json({"ok": True})
             self._send(404, b"not found", "text/plain")
 
+        def _room(self, body: dict):
+            if not self._allowed("admin"):
+                if dash.users is not None:
+                    audit("denied", self._who(), self._client(), action="room")
+                return self._json({"ok": False, "error": "admin only"}, 403)
+            if dash.store is None:
+                return self._json({"ok": False, "error": "demo mode"}, 400)
+            try:
+                mac = normalize_mac(str(body.get("mac", "")))
+            except ValueError:
+                return self._json({"ok": False, "error": "bad mac"}, 400)
+            room = safe_text(body.get("room", ""), 40)
+            dash.store.set_room(mac, room)
+            dash.store.save()
+            if dash.users is not None:
+                audit("room_set" if room else "room_removed", self._who(), self._client(), mac=mac, room=room)
+            if dash.result:
+                for d in dash.result.devices:
+                    if d.mac == mac:
+                        d.room = room
+            return self._json({"ok": True})
+
         def _login(self, body: dict):
             if dash.users is None:
                 return self._json({"ok": False, "error": "no login in home mode"}, 400)
@@ -273,8 +379,7 @@ def make_handler(dash: Dashboard):
                 dash.sessions.end(old)
             sid = dash.sessions.create(user, role)
             audit("login", user, self._client(), role=role)
-            cookie = f"{COOKIE}={sid}; HttpOnly; SameSite=Strict; Path=/; Max-Age=43200"
-            return self._json({"ok": True, "user": user, "role": role}, extra={"Set-Cookie": cookie})
+            return self._json({"ok": True, "user": user, "role": role}, extra={"Set-Cookie": self._cookie(sid, 43200)})
 
     return Handler
 
@@ -291,3 +396,73 @@ def serve(dash: Dashboard, port: int = 8787, open_browser: bool = True) -> tuple
         except Exception:
             pass
     return httpd, url
+
+
+class _LanServer(ThreadingHTTPServer):
+    # Open to the network, so cap how many connections are handled at once; more are closed straight away.
+    _slots = threading.BoundedSemaphore(64)
+
+    def process_request(self, request, client_address):
+        if not self._slots.acquire(blocking=False):
+            self.shutdown_request(request)
+            return
+        super().process_request(request, client_address)
+
+    def process_request_thread(self, request, client_address):
+        try:
+            super().process_request_thread(request, client_address)
+        finally:
+            self._slots.release()
+
+    def handle_error(self, request, client_address):
+        """A client that isn't speaking TLS, or drops the connection, is not worth a traceback in the terminal."""
+        import sys
+
+        if isinstance(sys.exc_info()[1], (ssl.SSLError, OSError)):
+            return
+        super().handle_error(request, client_address)
+
+
+class LanError(ValueError):
+    """Why the dashboard won't open to the LAN. ``args[0]`` is an i18n key."""
+
+
+def tls_context(cert: str, key: str) -> ssl.SSLContext:
+    """Server TLS from the owner's own certificate and key files (TLS 1.2 or newer). Raises LanError."""
+    ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    ctx.minimum_version = ssl.TLSVersion.TLSv1_2
+    try:
+        ctx.load_cert_chain(certfile=cert, keyfile=key)
+    except (OSError, ssl.SSLError, ValueError):
+        raise LanError("lan_cert_bad") from None  # the message never includes file contents
+    return ctx
+
+
+def lan_address(ip: str) -> str:
+    """The address to listen on: this computer's own address, and only a private (home/office) one."""
+    try:
+        addr = ipaddress.IPv4Address(ip)
+    except ValueError:
+        raise LanError("lan_no_address") from None
+    from .netinfo import HOME_RANGES
+
+    if not any(addr in net for net in HOME_RANGES):
+        raise LanError("lan_not_private")
+    return str(addr)
+
+
+def lan_server(dash: Dashboard, ip: str, port: int, cert: str, key: str) -> tuple[ThreadingHTTPServer, str]:
+    """Open the dashboard to the local network: business mode and HTTPS only. Raises LanError."""
+    if dash.users is None:
+        raise LanError("lan_needs_business")
+    if not (cert and key):
+        raise LanError("lan_needs_tls")
+    host = lan_address(ip)
+    ctx = tls_context(cert, key)
+    httpd = _LanServer((host, port), make_handler(dash))
+    # The handshake runs in each request's own thread (with REQUEST_TIMEOUT), so a client that stalls can't block others.
+    httpd.socket = ctx.wrap_socket(httpd.socket, server_side=True, do_handshake_on_connect=False)
+    dash.hosts = (host,)
+    dash.secure = True
+    threading.Thread(target=dash.loop, daemon=True).start()
+    return httpd, f"https://{host}:{httpd.server_address[1]}/"

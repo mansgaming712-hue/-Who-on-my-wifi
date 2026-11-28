@@ -19,7 +19,9 @@ from .oui import normalize_mac
 from .render import Style, render_evidence, render_summary, render_table, supports_color
 from .store import Store
 
-COMMANDS = ("scan", "web", "watch", "monitor", "history", "report", "known", "users", "speedtest", "update-oui", "plugins")
+COMMANDS = (
+    "scan", "web", "watch", "monitor", "history", "report", "known", "rooms", "users", "path", "speedtest", "update-oui", "plugins",
+)  # fmt: skip
 
 
 def _ranged(kind, lo, hi, zero_ok: bool = False):
@@ -94,6 +96,19 @@ def build_parser() -> argparse.ArgumentParser:
     w.add_argument("--no-open", action="store_true", help="don't open the browser automatically")
     w.add_argument("--notify", action="store_true", help="desktop notification when a new device joins")
     w.add_argument("--business", action="store_true", help="require a login (accounts from `wifiwho users add`)")
+    w.add_argument(
+        "--lan",
+        action="store_true",
+        help="open the dashboard to other computers on this network (needs --business, --tls-cert and --tls-key)",
+    )
+    w.add_argument("--tls-cert", default="", metavar="FILE", help="your HTTPS certificate (PEM) for --lan")
+    w.add_argument("--tls-key", default="", metavar="FILE", help="its private key (PEM) for --lan; never logged or copied")
+    w.add_argument(
+        "--preset",
+        choices=["home", "kos"],
+        default="home",
+        help="kos: rooms view for a boarding house (rooms online, per-room traffic)",
+    )
 
     wa = sub.add_parser("watch", parents=[common], help="keep scanning and alert when a new device joins")
     _add_scan_args(wa)
@@ -144,6 +159,15 @@ def build_parser() -> argparse.ArgumentParser:
     kr = ksub.add_parser("remove", parents=[common])
     kr.add_argument("mac")
 
+    ro = sub.add_parser("rooms", parents=[common], help="kos preset: which room each device belongs to")
+    ro.add_argument("action", nargs="?", choices=["list", "set", "remove"], default="list")
+    ro.add_argument("mac", nargs="?")
+    ro.add_argument("room", nargs="*")
+
+    pa = sub.add_parser("path", parents=[common], help="trace the first hops to the internet (router, ISP modem/ONT, ISP)")
+    pa.add_argument("--json", action="store_true", help="print JSON")
+    pa.add_argument("--demo", action="store_true", help="show a made-up example path")
+
     sub.add_parser("update-oui", parents=[common], help="download the latest vendor list from IEEE")
     sub.add_parser("plugins", parents=[common], help="list router plugins")
     return p
@@ -181,7 +205,7 @@ def make_scanner(args, t: T, store: Store | None, quiet: bool = False):
     if args.demo:
         from .demo import demo_result
 
-        return lambda: demo_result(args.lang)
+        return lambda: demo_result(args.lang, preset=getattr(args, "preset", "home"))
 
     from . import netinfo
     from .scan import ScanOptions, run_scan
@@ -294,6 +318,10 @@ def cmd_web(args, t: T) -> int:
             if args.notify:
                 notify(APP_NAME, line)
 
+    if args.lan and not args.business:
+        raise SystemExit(t("lan_needs_business"))
+    if args.lan and not (args.tls_cert and args.tls_key):
+        raise SystemExit(t("lan_needs_tls"))
     users = None
     if args.business:
         from .auth import UserStore, audit, users_path
@@ -305,19 +333,81 @@ def cmd_web(args, t: T) -> int:
         if not users.admins():
             raise SystemExit(t("business_no_admin"))
         audit("dashboard_started", client="local", port=args.port)
-    dash = Dashboard(scan, store, args.lang if args.lang_explicit else None, interval=args.interval, on_new=on_new, users=users)
+    dash = Dashboard(
+        scan,
+        store,
+        args.lang if args.lang_explicit else None,
+        interval=args.interval,
+        on_new=on_new,
+        users=users,
+        history_fn=_history_source(args),
+        path_fn=_path_demo if args.demo else _trace,
+        preset=args.preset,
+        extra_rooms=_demo_rooms(args),
+    )
     try:
-        httpd, url = serve(dash, port=args.port, open_browser=not args.no_open)
+        if args.lan:
+            from .netinfo import local_ip
+            from .web import LanError, lan_server
+
+            try:
+                httpd, url = lan_server(dash, local_ip(), args.port, args.tls_cert, args.tls_key)
+            except LanError as exc:
+                raise SystemExit(t(exc.args[0])) from None
+            from .auth import audit
+
+            audit("dashboard_lan", client="local", port=args.port)
+        else:
+            httpd, url = serve(dash, port=args.port, open_browser=not args.no_open)
     except OSError as exc:
         raise SystemExit(f"port {args.port}: {exc}") from exc
     print(t("dashboard_at", url=url))
     if users is not None:
         print(t("business_on", n=len(users.users)))
+    if args.lan:
+        print(t("lan_on"))
     try:
         httpd.serve_forever()
     except KeyboardInterrupt:
         pass
     return 0
+
+
+def _demo_rooms(args) -> tuple[str, ...]:
+    if not (args.demo and args.preset == "kos"):
+        return ()
+    from .demo import DEMO_EMPTY_ROOMS, room_name
+
+    return tuple(room_name(n, args.lang) for n in DEMO_EMPTY_ROOMS)
+
+
+def _history_source(args):
+    """What the dashboard's History view reads: the monitor's history file (read per request, only if it exists),
+    or a made-up day in --demo."""
+    if args.demo:
+        from .demo import demo_history
+
+        cache: dict[int, dict] = {}
+        return lambda hours: cache.setdefault(min(hours, 24), demo_history(args.lang, hours=min(hours, 24), preset=args.preset))
+    from . import config as cfgmod
+    from .history import History
+
+    try:
+        cfg = cfgmod.load(cfgmod.default_path()) if cfgmod.default_path().exists() else cfgmod.MonitorConfig()
+        db = cfg.history_file()
+    except cfgmod.ConfigError:
+        db = cfgmod.MonitorConfig().history_file()
+
+    def read(hours: int) -> dict | None:
+        if not db.exists():
+            return None
+        hist = History(db)
+        try:
+            return hist.overview(time.time() - hours * 3600)
+        finally:
+            hist.close()
+
+    return read
 
 
 def cmd_watch(args, t: T) -> int:
@@ -603,6 +693,78 @@ def cmd_known(args, t: T) -> int:
     return 0
 
 
+def cmd_rooms(args, t: T) -> int:
+    store = Store()
+    if args.action in ("set", "remove"):
+        try:
+            mac = normalize_mac(args.mac or "")
+        except ValueError:
+            print(t("bad_mac", mac=args.mac or ""), file=sys.stderr)
+            return 2
+        room = safe_text(" ".join(args.room), 40) if args.action == "set" else ""
+        if args.action == "set" and not room:
+            print(t("room_need_name"), file=sys.stderr)
+            return 2
+        store.set_room(mac, room)
+        store.save()
+        print(t("room_set", mac=mac, room=room) if room else t("room_removed", mac=mac))
+        return 0
+    if not store.rooms:
+        print(t("rooms_empty"))
+        return 0
+    by_room: dict[str, list[str]] = {}
+    for mac, room in store.rooms.items():
+        by_room.setdefault(room, []).append(mac)
+    for room in sorted(by_room, key=lambda r: (len(r), r.lower())):
+        names = [store.label_for(m) or m for m in sorted(by_room[room])]
+        print(f"{room}: {', '.join(names)}")
+    return 0
+
+
+def _path_demo(gateway: str = "") -> dict:
+    """A made-up path for --demo and screenshots: documentation and private addresses only."""
+    hops = [("192.168.88.1", 0.6, "router"), ("192.168.1.1", 1.9, "lan"), ("", None, "none"), ("203.0.113.9", 9.4, "isp")]
+    return {
+        "hops": [{"n": i + 1, "ip": ip, "rtt_ms": rtt, "kind": kind} for i, (ip, rtt, kind) in enumerate(hops)],
+        "tool": "traceroute",
+        "error": "",
+        "at": time.time(),
+        "max": 4,
+        "demo": True,
+    }
+
+
+def _trace(gateway: str) -> dict:
+    from . import netpath
+
+    return netpath.trace(gateway).to_dict()
+
+
+def cmd_path(args, t: T) -> int:
+    from . import netinfo, netpath
+
+    if args.demo:
+        res = _path_demo()
+    else:
+        local = netinfo.detect()
+        if local is None:
+            print(t("no_network"), file=sys.stderr)
+            return 1
+        res = _trace(local.gateway)
+    if args.json:
+        print(json.dumps(res, indent=2))
+        return 0 if not res["error"] else 1
+    if res["error"]:
+        print(t(res["error"]), file=sys.stderr)
+        return 1
+    print(t("path_title", n=res["max"]) + (f"  [{t('demo_badge')}]" if res.get("demo") else ""))
+    for h in res["hops"]:
+        rtt = f"{h['rtt_ms']:g} ms" if h["rtt_ms"] is not None else "-"
+        print(f"  {h['n']}  {h['ip'] or '*':<15}  {rtt:>9}  {t('hop_' + h['kind'])}")
+    print(t("path_note", target=netpath.TARGET, n=res["max"]))
+    return 0
+
+
 def _read_new_password(args, t: T) -> str:
     if args.password_stdin:
         return sys.stdin.readline().rstrip("\r\n")
@@ -717,6 +879,8 @@ def main(argv: list[str] | None = None) -> int:
         "report": cmd_report,
         "known": cmd_known,
         "users": cmd_users,
+        "rooms": cmd_rooms,
+        "path": cmd_path,
         "speedtest": cmd_speedtest,
         "update-oui": cmd_update_oui,
         "plugins": cmd_plugins,

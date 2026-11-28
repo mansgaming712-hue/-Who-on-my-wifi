@@ -16,6 +16,8 @@ import tempfile
 import time
 from pathlib import Path
 
+from .models import safe_text
+
 
 def config_dir() -> Path:
     env = os.environ.get("WHOSONMYWIFI_HOME")
@@ -33,7 +35,7 @@ def config_dir() -> Path:
 class Store:
     def __init__(self, path: Path | None = None):
         self.path = path or (config_dir() / "state.json")
-        self.data: dict = {"known": {}, "seen": {}}
+        self.data: dict = {"known": {}, "seen": {}, "rooms": {}}
         self._load()
 
     def _load(self) -> None:
@@ -43,11 +45,15 @@ class Store:
             return  # first run, or not readable: start empty
         try:
             raw = json.loads(text)
-            known, seen = raw.get("known") or {}, raw.get("seen") or {}
-            if not isinstance(known, dict) or not isinstance(seen, dict):
+            known, seen, rooms = raw.get("known") or {}, raw.get("seen") or {}, raw.get("rooms") or {}
+            if not isinstance(known, dict) or not isinstance(seen, dict) or not isinstance(rooms, dict):
                 raise ValueError("unexpected layout")
             self.data["known"] = {str(k): str(v) for k, v in known.items()}
             self.data["seen"] = dict(seen)
+            # The file is hand-editable: room names are cleaned like the ones typed in the dashboard.
+            self.data["rooms"] = {str(k): safe_text(v, 40) for k, v in rooms.items() if safe_text(v, 40)}
+            if "scanned" in raw and isinstance(raw["scanned"], dict):
+                self.data["scanned"] = {str(k): float(v) for k, v in raw["scanned"].items() if isinstance(v, (int, float))}
         except (ValueError, AttributeError, TypeError):
             # Keep a damaged file instead of overwriting it on the next save, so no labels are lost silently.
             backup = self.path.with_name(f"{self.path.name}.damaged-{int(time.time())}")
@@ -84,6 +90,21 @@ class Store:
 
     def remove_known(self, mac: str) -> bool:
         return self.known.pop(mac.lower(), None) is not None
+
+    # Rooms (kos / boarding-house preset) ------------------------------
+    @property
+    def rooms(self) -> dict[str, str]:
+        """MAC -> room name. A room can have several devices."""
+        return self.data.setdefault("rooms", {})
+
+    def room_for(self, mac: str) -> str:
+        return self.rooms.get(mac.lower(), "")
+
+    def set_room(self, mac: str, room: str) -> None:
+        if room:
+            self.rooms[mac.lower()] = room
+        else:
+            self.rooms.pop(mac.lower(), None)
 
     # Seen history ------------------------------------------------------
     def mark_seen(self, network: str, mac: str, now: float | None = None) -> tuple[float, bool]:

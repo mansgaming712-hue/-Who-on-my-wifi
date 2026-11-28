@@ -58,6 +58,9 @@ docker run --rm --network host wifiwho --lang id
 ```bash
 wifiwho                         # scan sekarang, tampilkan tabel
 wifiwho web                     # peta live di http://127.0.0.1:8787
+wifiwho web --preset kos        # tampilan kos: kamar duluan
+wifiwho rooms set 9c:2e:a1:5a:6b:21 Kamar 3  # masukkan perangkat ke kamar
+wifiwho path                    # 4 lompatan pertama ke internet, plus waktunya
 wifiwho watch --notify          # kasih tahu kalau ada perangkat baru masuk
 wifiwho watch --offline-alert   # ...dan kalau perangkat yang kukasih nama hilang
 wifiwho speedtest               # tes kecepatan internet, simpan riwayatnya
@@ -91,6 +94,25 @@ Jenis yang ada ? di belakangnya cuma tebakan lemah (petunjuknya cuma satu, misal
 
 `✓` sudah dikasih nama · `•` komputer ini · `?` belum dikasih nama · `!` belum pernah kelihatan di jaringan ini.
 Scan pertama di sebuah jaringan cuma mencatat apa yang ada, jadi belum ada yang "baru" sampai scan kedua.
+
+## Dashboard
+
+`wifiwho web` punya lima tampilan. Tiap tampilan cuma menunjukkan yang diukur; yang nggak diukur ditandai nggak
+tersedia.
+
+- **Ringkasan:** peta, beberapa angka dan daftar perangkat. Klik perangkat untuk detail dan asal tiap datanya.
+- **Perangkat:** tabel yang bisa diurutkan, dengan filter (baru, belum dikenal, MAC privat, offline).
+- **Kamar:** untuk kos dan rumah bersama (`--preset kos`). Kamar mana yang ada perangkat online, dan pemakaian tiap
+  kamar kalau diukur router MikroTik. Cuma jumlahnya, nggak pernah apa yang dibuka orang. Admin mengatur kamar di
+  detail perangkat atau pakai `wifiwho rooms`.
+- **Jalur:** komputer ini > router kamu > modem/ONT di antaranya > ISP, dari `traceroute` sistem kamu (`tracert`
+  di Windows) waktu kamu tekan **Lacak jalurnya**. Paling banyak 4 lompatan, paling sering sekali tiap 20 detik.
+  Lompatan yang nggak menjawab ditampilkan nggak menjawab, nggak ditebak. Perangkat nyambung ke access point mana
+  belum ditampilkan; itu butuh SNMP/LLDP (direncanakan).
+- **Riwayat:** jumlah perangkat online dan ping router selama 24 jam atau 7 hari, plus uptime tiap perangkat, dari
+  scan yang dicatat `wifiwho monitor`. Nggak ada yang diisi-isi di antara scan.
+
+Tema terang dan gelap ikut sistem; tombol di sebelah pilihan bahasa buat menggantinya.
 
 ## Cara deteksinya, dan batasannya
 
@@ -152,8 +174,13 @@ wifiwho users audit                      # siapa yang masuk, siapa ganti nama ap
   reset password pakai `wifiwho users` di komputer ini. Perubahan langsung berlaku, juga untuk yang sedang login.
 - **Disimpan lokal:** `users.json` (cuma hash, cuma bisa dibaca user kamu) dan `audit.log` di folder config.
   Pasang `pip install "whos-on-my-wifi[argon2]"` untuk hash argon2id; kalau nggak, pakai scrypt.
-- **Tetap lokal:** dashboard tetap cuma dengar di `127.0.0.1`. Untuk membukanya dari komputer lain, pakai SSH
-  tunnel (`ssh -L 8787:127.0.0.1:8787 kamu@komputer-itu`).
+- **Lokal secara bawaan:** dashboard cuma dengar di `127.0.0.1`. Cara paling gampang membukanya dari komputer lain
+  adalah SSH tunnel (`ssh -L 8787:127.0.0.1:8787 kamu@komputer-itu`).
+- **Dibuka ke jaringan kamu (opsional):** cuma di mode bisnis, cuma lewat HTTPS dengan sertifikat milikmu sendiri,
+  dan cuma di alamat privat komputer ini:
+  `wifiwho web --business --lan --tls-cert cert.pem --tls-key key.pem`. Kalau salah satu kurang, nggak mau jalan.
+  Pakai sertifikat yang dipercaya perangkat kamu (misalnya dari CA kantor atau `mkcert`). Jangan pernah dibuka ke
+  internet.
 - **Sesi** berakhir setelah 2 jam nggak dipakai atau total 12 jam, dan waktu dashboard di-restart.
 
 ## Pemakaian per perangkat (MikroTik)
@@ -222,8 +249,10 @@ Set sekali pakai `WHOSONMYWIFI_AI=ollama`. Pilih model pakai `--ai-model` atau `
   perangkat. Router cuma dibaca.
 - **Rahasia nggak masuk file.** Rahasia router, email, Telegram dan webhook diambil dari environment variable,
   nggak pernah dari file config atau log.
-- **Dashboard dikunci.** Cuma dengar di `127.0.0.1`, ngecek header `Host`, butuh token per sesi untuk perubahan,
-  dan mengirim header keamanan yang ketat.
+- **Dashboard dikunci.** Cuma dengar di `127.0.0.1`, kecuali kamu buka ke jaringan di mode bisnis lewat HTTPS
+  (`--lan`). Ngecek header `Host`, butuh token per sesi untuk perubahan, dan mengirim header keamanan yang ketat.
+- **Rahasia nggak masuk git.** `.gitignore` menahan file `.env`, key, sertifikat, database lokal, akun dan log.
+  Pakai [`.env.example`](.env.example) sebagai daftar pengaturan. CI menjalankan scan rahasia di tiap push.
 - **Koneksi keluar cuma kalau kamu minta:** tes kecepatan, `update-oui`, alert yang kamu atur, dan tebakan AI
   opsional (yang nggak pernah dapat MAC atau IP lengkap).
 - **Dicek di tiap push:** tes di Ubuntu, macOS dan Windows, scan kode CodeQL, audit dependensi (`pip-audit`,

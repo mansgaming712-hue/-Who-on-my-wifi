@@ -123,6 +123,7 @@ def finalize(devices: list[Device], store: Store | None, network: str) -> list[d
             d.add_evidence("type", d.device_type, "self" if d.is_self else "rules", d.type_reason)
         if store and d.mac:
             d.label = store.label_for(d.mac)
+            d.room = store.room_for(d.mac)
             if d.label:
                 d.add_evidence("name", d.label, "label")
             prev_last = store.last_seen(network, d.mac)
@@ -174,6 +175,10 @@ def run_scan(opts: ScanOptions, store: Store | None = None, local: netinfo.Local
         if "ping" not in devices[ip].sources:
             devices[ip].sources.append("ping")
         devices[ip].add_evidence("ip", ip, "ping")
+        rtt = alive[ip]
+        if rtt is not None and ip != local.ip:
+            devices[ip].rtt_ms = rtt
+            devices[ip].add_evidence("latency", f"{rtt:g} ms", "ping")
 
     upnp: dict[str, ssdp.UpnpInfo] = {}
     if opts.upnp:
