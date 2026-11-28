@@ -75,6 +75,17 @@
   #detail dt { color: var(--muted); }
   #detail dd { margin: 0; text-align: right; font-family: var(--mono); font-size: 12px; overflow-wrap: anywhere; }
   #detail form { display: flex; gap: 8px; margin-top: 12px; }
+  #detail .ev { margin-top: 12px; border-top: 1px solid var(--line-2); padding-top: 10px; font-size: 12px; }
+  #detail .ev summary { cursor: pointer; color: var(--muted); font-weight: 600; min-height: 28px; display: flex; align-items: center; }
+  #detail .ev summary:focus-visible { outline: 2px solid var(--accent, currentColor); outline-offset: 2px; }
+  #detail .ev ul { list-style: none; margin: 6px 0 0; padding: 0; }
+  #detail .ev li { padding: 7px 0; border-bottom: 1px solid var(--line-2); display: grid; gap: 2px; }
+  #detail .ev .k { display: flex; justify-content: space-between; gap: 10px; color: var(--muted); font-size: 11.5px; }
+  #detail .ev time { font-family: var(--mono); font-size: 11px; color: var(--muted); }
+  #detail .ev .v { font-family: var(--mono); font-size: 12px; overflow-wrap: anywhere; }
+  #detail .ev .s { color: var(--muted); font-size: 11.5px; overflow-wrap: anywhere; }
+  #detail .ev p { color: var(--muted); }
+  #detail .ev p { margin: 8px 0 0; }
   #detail input { flex: 1; min-width: 0; height: 36px; background: var(--surface); border: 1px solid var(--line-2); color: var(--text); border-radius: var(--r); padding: 0 10px; font: inherit; }
 
   footer { color: var(--faint); font-size: 12px; padding: 10px 20px; display: flex; gap: 16px; flex-wrap: wrap; border-top: 1px solid var(--line); }
@@ -290,10 +301,23 @@ function renderDetail() {
     row("w_model", d.model) + row("name_from", src) +
     row("col_type", type) + row("w_reason", d.type_reason) + row("w_ai", d.ai_guess) +
     row("w_ports", (d.open_ports || []).join(", ")) + row("w_traffic", bw) + row("w_seen", seen) +
-    row("w_back", d.back_after_days ? t("w_days").replace("{d}", d.back_after_days) : "") + `</dl>` +
+    row("evi_last_seen", d.last_seen ? new Date(d.last_seen * 1000).toLocaleString(lang === "id" ? "id-ID" : undefined) : "") +
+    row("w_back", d.back_after_days ? t("w_days").replace("{d}", d.back_after_days) : "") + `</dl>` + evidenceBlock(d) +
     (d.mac && !S.result.demo ? `<form id="lf"><input id="lname" maxlength="60" aria-label="${esc(t("w_label"))}" placeholder="${esc(t("w_label"))}" value="${esc(d.label)}"><button>${esc(t("w_save"))}</button></form>` : "");
   const lf = document.getElementById("lf");
   if (lf) lf.onsubmit = async (e) => { e.preventDefault(); await post("/api/known", { mac: d.mac, name: document.getElementById("lname").value }); load(); };
+}
+const EV_ORDER = ["ip", "mac", "vendor", "name", "model", "type", "ports", "traffic", "role"];
+function evidenceBlock(d) {
+  const ev = (d.evidence || []).slice().sort((a, b) => (EV_ORDER.indexOf(a.field) - EV_ORDER.indexOf(b.field)) || (a.at - b.at));
+  if (!ev.length) return `<details class="ev"><summary>${esc(t("evi_title"))}</summary><p>${esc(t("evi_none"))}</p></details>`;
+  const when = (s) => new Date(s * 1000).toLocaleTimeString(lang === "id" ? "id-ID" : undefined);
+  const rows = ev.map(e => `<li><div class="k"><span>${esc(t("evf_" + e.field))}</span><time>${esc(when(e.at))}</time></div>` +
+    `<div class="v">${esc((e.field === "type" ? typeLabel(e.value) : e.value) || "-")}</div>` +
+    `<div class="s">${esc(t("evs_" + e.source))}${e.detail && e.detail !== "demo" ? ` · ${esc(e.detail)}` : ""}</div></li>`).join("");
+  return `<details class="ev"><summary>${esc(t("evi_title"))}</summary>` +
+    (S.result.demo ? `<p>${esc(t("evi_demo"))}</p>` : "") +
+    `<ul aria-label="${esc(t("evi_title"))}">${rows}</ul><p>${esc(t("evi_hint"))}</p></details>`;
 }
 function select(ip) { selected = selected === ip ? null : ip; render(); }
 

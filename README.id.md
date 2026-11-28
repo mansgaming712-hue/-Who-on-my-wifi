@@ -65,6 +65,7 @@ wifiwho report -o rapor.svg     # Rapor WiFi
 wifiwho report --story          # sama, 1080x1920 buat story
 wifiwho known add 9c:2e:a1:5a:6b:21 "HP Mama"
 wifiwho scan --json             # buat script
+wifiwho scan --evidence         # sumber tiap data (ARP, ping, router, mDNS...)
 wifiwho --lang en               # Bahasa Inggris
 wifiwho update-oui              # perbarui daftar merek dari IEEE
 ```
@@ -90,15 +91,25 @@ Jenis yang ada ? di belakangnya cuma tebakan lemah (petunjuknya cuma satu, misal
 `✓` sudah dikasih nama · `•` komputer ini · `?` belum dikasih nama · `!` belum pernah kelihatan di jaringan ini.
 Scan pertama di sebuah jaringan cuma mencatat apa yang ada, jadi belum ada yang "baru" sampai scan kedua.
 
-## Seberapa akurat?
+## Cara deteksinya, dan batasannya
 
-Semua yang ditampilkan ada sumbernya, dan bisa kamu cek di panel detail dashboard.
+Semua yang ditampilkan ada sumbernya, dan bisa kamu cek sendiri.
 
 - **Daftar perangkat:** ping sweep plus tabel ARP dari OS. Di Linux, entri lama dari perangkat yang sudah pergi dicek ulang lalu dibuang. Perangkat yang lagi tidur bisa belum muncul sampai bangun.
 - **Nama:** dari perangkatnya sendiri (mDNS, NetBIOS, UPnP), lalu DNS lokal, lalu DHCP lease MikroTik kamu. Sumbernya ditampilkan. Kosong kalau nggak ada yang jawab.
 - **Merek:** separuh awal MAC, dari daftar IEEE. Kosong buat MAC acak (privat), karena itu dikarang sendiri sama HP-nya.
 - **Jenis:** poin dari [aturan fingerprint](src/whosonmywifi/data/fingerprints.json) untuk nama, port terbuka dan merek. Beberapa petunjuk yang cocok jadi *yakin*, satu petunjuk nama atau port *kemungkinan*, cuma merek atau skornya mepet *tebakan*. Selain itu "Nggak dikenal".
 - **Pemakaian:** dari router MikroTik kamu, diukur beberapa detik. Tanpa itu ditulis "Nggak tersedia" dan nggak pernah dikira-kira.
+
+**Cek sendiri.** `wifiwho scan --evidence` nampilin, untuk tiap perangkat, tiap data (IP, MAC, merek, nama, jenis, port, pemakaian), sumbernya dari mana, dan kapan. `wifiwho scan --json` isinya sama di bagian `evidence`, dan di dashboard ada di "Bukti" waktu kamu klik perangkatnya. Cocokkan IP dan MAC-nya dengan daftar DHCP di router atau dengan `arp -a`.
+
+Yang nggak bisa dilihat, biar kamu tahu di mana bisa salah:
+
+- **MAC privat (acak):** kebanyakan HP bikin MAC sendiri untuk tiap jaringan. Mereknya nggak bisa diketahui dari situ, jadi ditulis "MAC acak (privat)" tanpa merek, dan jenisnya ditandai sebagai tebakan.
+- **Perangkat yang nggak balas ping:** banyak HP dan smart TV nggak jawab ping. Tetap muncul kalau ada di tabel ARP, jawab UPnP, atau ada di daftar DHCP router, tapi perangkat yang diam dan belum kirim apa-apa bisa nggak kelihatan.
+- **Entri ARP lama:** OS nyimpen alamat perangkat sebentar setelah perangkatnya pergi. Di Linux entri itu dicek ulang lalu dibuang. Di macOS dan Windows, perangkat yang baru pergi bisa masih muncul beberapa menit.
+- **Perangkat yang lagi tidur:** HP yang layarnya mati bisa nggak muncul sampai bangun. Scan lagi, atau sambungkan router supaya daftar DHCP-nya ikut dibaca.
+- **Jaringan lain:** cuma jaringan tempat komputer ini nyambung yang kelihatan. Perangkat di jaringan tamu atau VLAN lain nggak kelihatan.
 
 ## Pemantauan nonstop (kantor ke atas)
 
@@ -205,6 +216,7 @@ Kontribusi kecil yang nyata sangat diterima:
 - **Tambah plugin router** (OpenWrt, TP-Link, ONT ZTE/Huawei): [docs/ROUTER_PLUGINS.md](docs/ROUTER_PLUGINS.md)
 - **Tambah bahasa**: [CONTRIBUTING.md](CONTRIBUTING.md#add-a-language)
 - **Ambil issue pemula**: [docs/GOOD_FIRST_ISSUES.md](docs/GOOD_FIRST_ISSUES.md#bahasa-indonesia)
+- **Yang sudah jadi dan yang direncanakan**: [docs/ROADMAP.md](docs/ROADMAP.md#bahasa-indonesia)
 
 Pakai AI coding agent? [AGENTS.md](AGENTS.md) ngejelasin struktur dan aturannya.
 Issue dan PR boleh pakai Bahasa Indonesia atau Inggris.

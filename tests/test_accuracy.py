@@ -7,7 +7,7 @@ import struct
 
 import pytest
 
-from whosonmywifi import discover, netbios, netinfo, scan, ssdp
+from whosonmywifi import discover, netbios, scan, ssdp
 from whosonmywifi.classify import guess
 from whosonmywifi.demo import demo_result
 from whosonmywifi.models import Device
@@ -142,31 +142,6 @@ def test_every_demo_device_carries_a_confidence():
 
 
 # A whole real-mode scan with the network faked out -------------------------------------------------
-
-
-@pytest.fixture
-def fake_network(monkeypatch):
-    local = netinfo.LocalNet(ip="192.168.1.10", network=NET, gateway="192.168.1.1")
-    monkeypatch.setattr(discover, "sweep", lambda net, workers=128, timeout_s=1.0: {"192.168.1.1", "192.168.1.22"})
-    monkeypatch.setattr(
-        discover,
-        "read_arp_table",
-        lambda: {
-            "192.168.1.1": "48:8f:5a:11:22:01",
-            "192.168.1.20": "f0:2f:74:aa:bb:20",  # cached, but the laptop already left
-            "192.168.1.22": "3a:91:c4:7d:e2:22",  # private MAC
-            "192.168.1.30": "c8:08:e9:10:20:30",  # ignores ping, still here
-        },
-    )
-    monkeypatch.setattr(discover, "unconfirmed_neighbors", lambda ips, **kw: {"192.168.1.20"} & ips)
-    tv = ssdp.UpnpInfo(location="http://192.168.1.30:9197/dmr", friendly_name="Living Room TV", manufacturer="LG", model="OLED55")
-    speaker = ssdp.UpnpInfo(friendly_name="Kitchen speaker")
-    monkeypatch.setattr(scan.ssdp, "discover", lambda net: {"192.168.1.30": tv, "192.168.1.45": speaker})
-    monkeypatch.setattr(scan.mdns, "lookup", lambda ip: "iPhone" if ip == "192.168.1.22" else "")
-    monkeypatch.setattr(scan.netbios, "lookup", lambda ip: "")
-    monkeypatch.setattr(discover, "reverse_dns", lambda ip: "")
-    monkeypatch.setattr(discover, "open_ports", lambda ip: [])
-    return local
 
 
 def test_real_scan_reports_only_what_it_measured(fake_network):

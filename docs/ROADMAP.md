@@ -1,0 +1,107 @@
+# Roadmap
+
+[English](#english) · [Bahasa Indonesia](#bahasa-indonesia)
+
+## English
+
+The goal: a free, open-source network monitor that a home, a boarding house (kos), an office or a multi-site
+business can run on their own hardware, with the depth of a commercial monitoring suite and a calm, clean
+interface. Advanced options stay tucked away until you need them.
+
+The rules don't change as it grows: it only looks at networks you own or are allowed to monitor, it never attacks
+or disconnects a device, routers are read-only, and a number it can't measure is shown as unavailable, never
+estimated.
+
+### Done
+
+- Device discovery: ping sweep, ARP table (stale entries re-checked on Linux), UPnP, mDNS, NetBIOS, reverse DNS.
+- Brand from the IEEE vendor list (`wifiwho update-oui`), private random MACs labeled as such.
+- Device type with a confidence level (sure, likely, a guess).
+- Evidence for every device: each fact with its source and time (`wifiwho scan --evidence`, `--json`, dashboard).
+- Per-device traffic from a MikroTik router (read-only API).
+- Local dashboard, terminal table, JSON output, English and Bahasa Indonesia.
+- Alerts when a new device joins or a named device drops off (`watch`).
+- Always-on monitor with an authorisation record, SQLite history, retention, and alerts by Telegram, email or
+  webhook (`monitor`, `history`).
+- Speed test with history, WiFi Report Card, Dockerfile.
+
+### Next
+
+1. **Better detection:** DHCP host names and vendor class from router leases; read-only lease plugins for common
+   fibre ONTs where they expose them.
+2. **Business mode with local login:** admin and viewer roles, passwords hashed and kept only on your machine.
+   Home mode stays login-free.
+3. **New interface:** device list and cards with clear status, a topology view
+   (internet, ONT, router, access points and switches, devices) built from real data (traceroute hops, LLDP and
+   SNMP where the gear supports it), light and dark modes, phone and desktop.
+4. **Kos preset:** the owner names rooms and assigns devices to them, then sees which rooms are online and, with
+   router access, traffic totals per room. Counts and volumes only, never what anyone is doing.
+5. **Uptime and latency monitoring:** ping and port checks with history and charts, per device and per site.
+
+### Planned
+
+- Multi-site: lightweight agents at each site report to a central server (token auth, login required).
+- SNMP v2c/v3 polling (read-only) for interface counters, uptime and LLDP neighbours.
+- Syslog intake and SIEM export (JSON lines, CEF, syslog).
+- Audit log of who changed what in business mode.
+- PDF and CSV audit reports.
+- Docker Compose for the monitor and central server.
+- More router plugins (OpenWrt, TP-Link, UniFi-compatible controllers) through the plugin system.
+
+### Won't do
+
+- Reading the content of anyone's traffic, ARP spoofing, deauth, blocking or kicking devices.
+- Scanning networks other than the one this computer is on.
+- Tracking a person's movements or habits.
+
+## Bahasa Indonesia
+
+Tujuannya: alat pantau jaringan gratis dan open source yang bisa dipakai di rumah, kos, kantor, sampai bisnis
+dengan banyak cabang, di perangkat sendiri, dengan fitur selengkap software monitoring berbayar dan tampilan yang
+tenang dan bersih. Opsi lanjutan disimpan rapi sampai kamu butuh.
+
+Aturannya tetap sama walaupun fiturnya nambah: cuma melihat jaringan milik kamu atau yang kamu diizinkan pantau,
+nggak pernah menyerang atau memutus perangkat, router cuma dibaca, dan angka yang nggak bisa diukur ditulis
+"nggak tersedia", nggak pernah dikira-kira.
+
+### Sudah jadi
+
+- Pencarian perangkat: ping sweep, tabel ARP (entri lama dicek ulang di Linux), UPnP, mDNS, NetBIOS, reverse DNS.
+- Merek dari daftar vendor IEEE (`wifiwho update-oui`), MAC acak ditandai jelas.
+- Jenis perangkat dengan tingkat keyakinan (yakin, kemungkinan, tebakan).
+- Bukti untuk tiap perangkat: tiap data dengan sumber dan waktunya (`wifiwho scan --evidence`, `--json`, dashboard).
+- Pemakaian per perangkat dari router MikroTik (API, cuma baca).
+- Dashboard lokal, tabel terminal, output JSON, Bahasa Inggris dan Indonesia.
+- Notifikasi waktu ada perangkat baru atau perangkat yang dikasih nama hilang (`watch`).
+- Monitor nonstop dengan catatan izin, riwayat SQLite, batas simpan, dan alert lewat Telegram, email atau webhook
+  (`monitor`, `history`).
+- Tes kecepatan dengan riwayat, Rapor WiFi, Dockerfile.
+
+### Berikutnya
+
+1. **Deteksi lebih kuat:** nama host dan vendor class dari DHCP lease router; plugin baca-saja untuk ONT fiber
+   yang umum, kalau ONT-nya menyediakan datanya.
+2. **Mode bisnis dengan login lokal:** peran admin dan viewer, password di-hash dan cuma disimpan di komputer
+   kamu. Mode rumah tetap tanpa login.
+3. **Tampilan baru:** daftar dan kartu perangkat dengan status yang jelas, peta topologi
+   (internet, ONT, router, access point dan switch, perangkat) dari data asli (hop traceroute, LLDP dan SNMP kalau
+   perangkatnya mendukung), mode terang dan gelap, HP dan desktop.
+4. **Preset kos:** pemilik kasih nama kamar dan masukkan perangkat ke kamarnya, lalu lihat kamar mana yang online
+   dan, kalau ada akses router, total pemakaian per kamar. Cuma jumlah dan volume, nggak pernah isi aktivitasnya.
+5. **Pantau uptime dan latency:** cek ping dan port dengan riwayat dan grafik, per perangkat dan per lokasi.
+
+### Direncanakan
+
+- Multi-lokasi: agen ringan di tiap lokasi lapor ke server pusat (pakai token, wajib login).
+- Polling SNMP v2c/v3 (cuma baca) untuk counter interface, uptime dan tetangga LLDP.
+- Terima syslog dan ekspor ke SIEM (JSON lines, CEF, syslog).
+- Log audit siapa mengubah apa di mode bisnis.
+- Laporan audit PDF dan CSV.
+- Docker Compose untuk monitor dan server pusat.
+- Plugin router lain (OpenWrt, TP-Link, controller yang kompatibel UniFi) lewat sistem plugin.
+
+### Nggak akan dibuat
+
+- Membaca isi trafik siapa pun, ARP spoofing, deauth, memblokir atau menendang perangkat.
+- Scan jaringan selain jaringan tempat komputer ini nyambung.
+- Melacak pergerakan atau kebiasaan seseorang.

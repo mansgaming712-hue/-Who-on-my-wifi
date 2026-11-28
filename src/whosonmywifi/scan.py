@@ -42,6 +42,8 @@ def _enrich_one(dev: Device, opts: ScanOptions, upnp: dict[str, ssdp.UpnpInfo] |
     info = (upnp or {}).get(dev.ip)
     if info is not None and not dev.model:
         dev.model = info.model_text
+        if dev.model:
+            dev.add_evidence("model", dev.model, "upnp", info.location)
     if opts.names and not dev.hostname:
         # Most trustworthy first: names a device announces about itself, then whatever the local DNS says.
         lookups = [
@@ -54,9 +56,12 @@ def _enrich_one(dev: Device, opts: ScanOptions, upnp: dict[str, ssdp.UpnpInfo] |
             name = fn()
             if name:
                 dev.hostname, dev.name_source = name, source
+                dev.add_evidence("name", name, source)
                 break
     if opts.ports and not dev.is_self:
         dev.open_ports = discover.open_ports(dev.ip)
+        if dev.open_ports:
+            dev.add_evidence("ports", dev.open_ports, "tcp")
     return dev
 
 
@@ -73,14 +78,21 @@ def merge_router(devices: dict[str, Device], rd: RouterData, network: ipaddress.
                 continue
             dev = devices[ip] = Device(ip=ip, mac=info.mac)
         dev.sources.append("router")
+        dev.add_evidence("ip", ip, "router")
         if info.mac and not dev.mac:
             dev.mac = info.mac
+        if info.mac:
+            dev.add_evidence("mac", info.mac.lower(), "router")
+        if info.hostname:
+            dev.add_evidence("name", info.hostname, "router", "DHCP")
         if info.hostname and not dev.hostname:
             dev.hostname, dev.name_source = info.hostname, "router"
         for attr in ("rx_bps", "tx_bps", "rx_bytes", "tx_bytes"):
             val = getattr(info, attr)
             if val is not None:
                 setattr(dev, attr, val)
+        if info.rx_bps is not None or info.tx_bps is not None:
+            dev.add_evidence("traffic", f"{info.rx_bps or 0:.0f}/{info.tx_bps or 0:.0f} bps", "router", rd.bandwidth_source)
 
 
 BACK_AFTER_DAYS = 3  # "back after N days" shows up when a device was away at least this long
@@ -95,11 +107,19 @@ def finalize(devices: list[Device], store: Store | None, network: str) -> list[d
             d.randomized_mac = is_randomized(d.mac)
             # A private MAC is made up by the phone itself, so it says nothing about the maker: never show a vendor for it.
             d.vendor = "" if d.randomized_mac else (d.vendor or lookup_vendor(d.mac))
+            if d.randomized_mac:
+                d.add_evidence("vendor", "", "macbit", d.mac[:2])
+            elif d.vendor:
+                d.add_evidence("vendor", d.vendor, "oui", d.mac[:8].upper())
         d.device_type, d.type_reason, d.type_confidence = guess(d)
         if d.is_self and d.device_type == "unknown":
             d.device_type, d.type_reason, d.type_confidence = "computer", "this computer", "high"
+        if d.device_type != "unknown":
+            d.add_evidence("type", d.device_type, "self" if d.is_self else "rules", d.type_reason)
         if store and d.mac:
             d.label = store.label_for(d.mac)
+            if d.label:
+                d.add_evidence("name", d.label, "label")
             prev_last = store.last_seen(network, d.mac)
             first, is_new = store.mark_seen(network, d.mac, now)
             d.first_seen, d.last_seen, d.is_new = first, now, is_new
@@ -136,7 +156,9 @@ def run_scan(opts: ScanOptions, store: Store | None = None, local: netinfo.Local
     for ip, mac in arp.items():
         try:
             if ipaddress.IPv4Address(ip) in local.network:
-                devices[ip] = Device(ip=ip, mac=mac, sources=["arp"])
+                dev = devices[ip] = Device(ip=ip, mac=mac, sources=["arp"])
+                dev.add_evidence("ip", ip, "arp")
+                dev.add_evidence("mac", mac.lower(), "arp")
         except ValueError:
             continue
     # A cached ARP entry alone isn't proof a device is still here: check the ones that didn't answer ping.
@@ -146,6 +168,7 @@ def run_scan(opts: ScanOptions, store: Store | None = None, local: netinfo.Local
         devices.setdefault(ip, Device(ip=ip, sources=["ping"]))
         if "ping" not in devices[ip].sources:
             devices[ip].sources.append("ping")
+        devices[ip].add_evidence("ip", ip, "ping")
 
     upnp: dict[str, ssdp.UpnpInfo] = {}
     if opts.upnp:
@@ -153,11 +176,14 @@ def run_scan(opts: ScanOptions, store: Store | None = None, local: netinfo.Local
         for ip in upnp:
             dev = devices.setdefault(ip, Device(ip=ip))
             dev.sources.append("ssdp")
+            dev.add_evidence("ip", ip, "ssdp")
 
     self_dev = devices.setdefault(local.ip, Device(ip=local.ip))
     self_dev.is_self = True
+    self_dev.add_evidence("ip", local.ip, "self")
     if local.gateway and local.gateway in devices:
         devices[local.gateway].is_gateway = True
+        devices[local.gateway].add_evidence("role", "gateway", "route")
 
     result_notes = list(opts.notes)
     bw_source, bw_secs = "", 0

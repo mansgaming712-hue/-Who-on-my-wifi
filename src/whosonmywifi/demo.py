@@ -38,6 +38,30 @@ def _pick(label, lang: str) -> str:
     return label
 
 
+def _demo_evidence(d: Device, at: float) -> None:
+    """What a real scan would record, marked "demo" so the UI can say these sources are examples."""
+    d.add_evidence("ip", d.ip, "arp", "demo", at)
+    d.add_evidence("mac", d.mac, "arp", "demo", at)
+    if not d.is_self:
+        d.add_evidence("ip", d.ip, "ping", "demo", at)
+    if d.randomized_mac:
+        d.add_evidence("vendor", "", "macbit", "demo", at)
+    elif d.vendor:
+        d.add_evidence("vendor", d.vendor, "oui", "demo", at)
+    if d.hostname:
+        d.add_evidence("name", d.hostname, d.name_source or "mdns", "demo", at)
+    if d.open_ports:
+        d.add_evidence("ports", d.open_ports, "tcp", "demo", at)
+    if d.device_type != "unknown":
+        d.add_evidence("type", d.device_type, "rules", d.type_reason, at)
+    if d.is_gateway:
+        d.add_evidence("role", "gateway", "route", "demo", at)
+    if d.is_self:
+        d.add_evidence("ip", d.ip, "self", "demo", at)
+    if d.label:
+        d.add_evidence("name", d.label, "label", "demo", at)
+
+
 def demo_result(lang: str = "en", seed: int | None = None, with_bandwidth: bool = True) -> ScanResult:
     rnd = random.Random(seed)
     now = time.time()
@@ -61,6 +85,7 @@ def demo_result(lang: str = "en", seed: int | None = None, with_bandwidth: bool 
             jitter = 0.7 + rnd.random() * 0.6
             d.rx_bps = rx * 1_000_000 * jitter
             d.tx_bps = tx * 1_000_000 * jitter
+        _demo_evidence(d, now - rnd.randint(1, 40))
         devices.append(d)
     return ScanResult(
         network="192.168.88.0/24",

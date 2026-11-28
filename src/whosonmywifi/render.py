@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import sys
+import time
 import unicodedata
 
 from .classify import ICONS
@@ -161,4 +162,36 @@ def render_summary(result: ScanResult, t: T, color: bool | None = None) -> str:
         out.append(st.dim(t("bw_unavailable")))
     for n in result.notes:
         out.append(st.dim("· " + n))
+    return "\n".join(out)
+
+
+EVIDENCE_ORDER = ("ip", "mac", "vendor", "name", "model", "type", "ports", "traffic", "role")
+
+
+def render_evidence(result: ScanResult, t: T, color: bool | None = None) -> str:
+    """Per device: every fact, where it came from and when. Lets anyone check the table against the raw sources."""
+    st = Style(supports_color() if color is None else color)
+    out = [st.bold(t("evi_title"))]
+    if result.demo:
+        out.append(st.dim(t("evi_demo")))
+    for d in result.devices:
+        name = d.display_name or (t("router") if d.is_gateway else "") or d.vendor or "-"
+        out += ["", st.bold(f"{d.ip}  {d.mac or '-'}  {name}")]
+        if d.last_seen:
+            out.append("  " + st.dim(f"{t('evi_last_seen')}: {time.strftime('%Y-%m-%d %H:%M:%S', time.localtime(d.last_seen))}"))
+        if not d.evidence:
+            out.append("  " + st.dim(t("evi_none")))
+            continue
+        rank = {f: i for i, f in enumerate(EVIDENCE_ORDER)}
+        rows = sorted(d.evidence, key=lambda e: (rank.get(e["field"], 99), e["at"]))
+        fw = max(width(t("evf_" + e["field"])) for e in rows)
+        vw = min(30, max(width(e["value"] or "-") for e in rows))
+        for e in rows:
+            src = t("evs_" + e["source"])
+            extra = f" ({e['detail']})" if e["detail"] and e["detail"] != "demo" else ""
+            when = time.strftime("%H:%M:%S", time.localtime(e["at"]))
+            value = t.type_label(e["value"]) if e["field"] == "type" else e["value"]
+            value = trunc(value or "-", 30)
+            out.append(f"  {pad(t('evf_' + e['field']), fw)}  {pad(value, vw)}  {st.dim(when)}  {src}{extra}")
+    out += ["", st.dim(t("evi_hint"))]
     return "\n".join(out)

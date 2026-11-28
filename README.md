@@ -65,6 +65,7 @@ wifiwho report -o card.svg      # WiFi Report Card
 wifiwho report --story          # same, 1080x1920 for stories
 wifiwho known add 9c:2e:a1:5a:6b:21 "Mom's phone"
 wifiwho scan --json             # for scripts
+wifiwho scan --evidence         # where each fact came from (ARP, ping, router, mDNS...)
 wifiwho --lang id               # Bahasa Indonesia
 wifiwho update-oui              # refresh the vendor list from IEEE
 ```
@@ -90,15 +91,25 @@ A type ending in ? is a weak guess (only one hint, like the vendor or a private 
 `✓` named · `•` this computer · `?` not named yet · `!` never seen before on this network.
 The first scan of a network only learns what's there, so nothing is "new" until the second scan.
 
-## How accurate is it?
+## How detection works, and its limits
 
-Everything it shows comes from somewhere you can check in the dashboard's detail panel.
+Everything it shows comes from a source you can check yourself.
 
 - **Device list:** ping sweep plus the OS's ARP table. On Linux, cached entries for devices that already left are re-checked and dropped. A device that's asleep may be missing until it wakes up.
 - **Name:** the device itself (mDNS, NetBIOS, UPnP), then local DNS, then your MikroTik's DHCP leases. The source is shown. Blank when nothing answers.
 - **Vendor:** first half of the MAC, from the IEEE list. Blank for private random MACs, which the phone makes up itself.
 - **Type:** points from the [fingerprint rules](src/whosonmywifi/data/fingerprints.json) for the name, open ports and vendor. Several hints that agree make it *sure*, one name or port hint *likely*, vendor only or a close call *a guess*. Otherwise "Unknown".
 - **Traffic:** your MikroTik router, measured over a few seconds. Without one it says "Unavailable" and never estimates.
+
+**Check it yourself.** `wifiwho scan --evidence` lists, for every device, each fact (IP, MAC, maker, name, type, ports, traffic), the source it came from and when. `wifiwho scan --json` has the same under `evidence`, and the dashboard shows it under "Evidence" when you tap a device. Compare the IPs and MACs with your router's DHCP list or with `arp -a`.
+
+What it can't see, so you know where it may be wrong:
+
+- **Private (random) MACs:** most phones make up a MAC per network. The maker can't be known from it, so it's shown as "Private (random) MAC" with no brand, and the type is marked as a guess.
+- **Devices that ignore ping:** many phones and smart TVs don't answer ping. They still show up if they're in the ARP table, answer UPnP or appear in your router's DHCP list, but a quiet device that sent nothing recently can be missing.
+- **Stale ARP entries:** the OS keeps a device's address for a while after it leaves. On Linux those entries are re-checked and dropped. On macOS and Windows a device that just left can still be listed for a few minutes.
+- **Sleeping devices:** a phone with the screen off may be missing until it wakes up. Scan again, or connect your router for its DHCP list.
+- **Other networks:** it only sees the network this computer is on. Devices on a guest network or another VLAN aren't visible.
 
 ## Always-on monitoring (office and up)
 
@@ -205,6 +216,7 @@ Small, real contributions are welcome:
 - **Add a router plugin** (OpenWrt, TP-Link, ZTE/Huawei ONT): [docs/ROUTER_PLUGINS.md](docs/ROUTER_PLUGINS.md)
 - **Add a language**: [CONTRIBUTING.md](CONTRIBUTING.md#add-a-language)
 - **Pick a starter issue**: [docs/GOOD_FIRST_ISSUES.md](docs/GOOD_FIRST_ISSUES.md)
+- **What's done and what's planned**: [docs/ROADMAP.md](docs/ROADMAP.md)
 
 Using an AI coding agent? [AGENTS.md](AGENTS.md) explains the layout and the rules.
 

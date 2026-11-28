@@ -16,7 +16,7 @@ from .i18n import T, detect_lang
 from .models import ScanResult
 from .monitor import PresenceTracker
 from .oui import normalize_mac
-from .render import Style, render_summary, render_table, supports_color
+from .render import Style, render_evidence, render_summary, render_table, supports_color
 from .store import Store
 
 COMMANDS = ("scan", "web", "watch", "monitor", "history", "report", "known", "speedtest", "update-oui", "plugins")
@@ -63,6 +63,7 @@ def build_parser() -> argparse.ArgumentParser:
     s = sub.add_parser("scan", parents=[common], help="scan your network and print a table (default)")
     _add_scan_args(s)
     s.add_argument("--json", action="store_true", help="print JSON instead of a table")
+    s.add_argument("--evidence", action="store_true", help="also show where each fact came from (ARP, ping, router, mDNS...)")
 
     w = sub.add_parser("web", parents=[common], help="open the live network map in your browser")
     _add_scan_args(w)
@@ -233,6 +234,9 @@ def cmd_scan(args, t: T) -> int:
     print()
     print(t("scan_done", n=len(res.devices), secs=res.duration))
     print(render_summary(res, t, color=color))
+    if getattr(args, "evidence", False):
+        print()
+        print(render_evidence(res, t, color=color))
     return 0
 
 

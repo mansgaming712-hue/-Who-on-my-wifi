@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import time
 from dataclasses import asdict, dataclass, field
 from typing import Optional
 
@@ -31,6 +32,16 @@ class Device:
     rx_bytes: Optional[int] = None
     tx_bytes: Optional[int] = None
     sources: list[str] = field(default_factory=list)
+    # Where each fact came from, so anyone can check it: [{"field", "value", "source", "detail", "at"}].
+    # Sources: arp, ping, ssdp, router, mdns, netbios, upnp, dns, oui, macbit, rules, ai, tcp, self, route, label.
+    evidence: list[dict] = field(default_factory=list)
+
+    def add_evidence(self, fld: str, value, source: str, detail: str = "", at: float | None = None) -> None:
+        value = ", ".join(str(v) for v in value) if isinstance(value, (list, tuple)) else str(value)
+        for e in self.evidence:
+            if e["field"] == fld and e["source"] == source and e["value"] == value:
+                return
+        self.evidence.append({"field": fld, "value": value, "source": source, "detail": detail, "at": at or time.time()})
 
     @property
     def display_name(self) -> str:
