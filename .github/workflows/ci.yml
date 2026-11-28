@@ -54,7 +54,7 @@ jobs:
           /tmp/audit/bin/pip install -q --upgrade pip
           /tmp/audit/bin/pip install -q ".[dev,anthropic,openai,gemini]" pip-audit
           /tmp/audit/bin/pip-audit --skip-editable
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: "22"
       - name: Promo video packages (npm)
