@@ -1,0 +1,48 @@
+import type { Lang } from "./data";
+
+export const S: Record<Lang, Record<string, string>> = {
+  en: {
+    hook1: "WiFi slow",
+    hook2: "again?",
+    q: "Who's actually on it?",
+    install: "One command.",
+    devices: "devices",
+    unknown: "who's this?",
+    new: "NEW",
+    stranger: "Never seen this one before 👀",
+    hog: "Who's eating your bandwidth?",
+    hogSub: "Real numbers from your MikroTik router",
+    grade: "Your WiFi Report Card",
+    verdict: "Free WiFi for the whole street?",
+    share: "Share it. No IPs, no MACs.",
+    name: "Who's On My WiFi",
+    cta1: "Free & open source",
+    cta2: "English · Bahasa Indonesia",
+    cta3: "Only for your own network",
+    star: "⭐ Star it on GitHub",
+    demo: "Demo with fake devices",
+  },
+  id: {
+    hook1: "WiFi lemot",
+    hook2: "lagi?",
+    q: "Sebenarnya siapa aja yang nyambung?",
+    install: "Cukup satu perintah.",
+    devices: "perangkat",
+    unknown: "siapa nih?",
+    new: "BARU",
+    stranger: "Yang ini belum pernah kelihatan 👀",
+    hog: "Siapa yang paling rakus kuota?",
+    hogSub: "Angka asli dari router MikroTik kamu",
+    grade: "Rapor WiFi kamu",
+    verdict: "WiFi gratis buat satu RT nih?",
+    share: "Share aja. Tanpa IP, tanpa MAC.",
+    name: "Who's On My WiFi",
+    cta1: "Gratis & open source",
+    cta2: "English · Bahasa Indonesia",
+    cta3: "Khusus jaringan milik sendiri",
+    star: "⭐ Kasih star di GitHub",
+    demo: "Demo pakai perangkat palsu",
+  },
+};
+
+export const REPO = "github.com/mansgaming712-hue/whos-on-my-wifi";

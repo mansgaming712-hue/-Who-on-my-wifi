@@ -1,0 +1,26 @@
+name: ✨ Feature request / Usul fitur
+description: An idea to make it better. / Ide biar makin keren.
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Ideas are welcome! Things we won't add: scanning other people's networks or public IPs, kicking/blocking
+        devices, deauth, password guessing, traffic sniffing, or anything that changes a router.
+        / Ide apa aja boleh, kecuali yang nyerang, nendang perangkat, nebak password, nyadap, atau ngubah router.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What do you want to do? / Kamu pengen bisa apa?
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: How could it work? / Gimana cara kerjanya?
+  - type: checkboxes
+    id: help
+    attributes:
+      label: Help / Bantuan
+      options:
+        - label: I'd like to try building this myself / Aku mau coba bikin sendiri

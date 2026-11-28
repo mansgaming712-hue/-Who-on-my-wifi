@@ -1,0 +1,359 @@
+"""Command line: ``whos-on-my-wifi`` (short alias: ``wifiwho``)."""
+
+from __future__ import annotations
+
+import argparse
+import getpass
+import json
+import os
+import shutil
+import subprocess
+import sys
+import time
+
+from . import APP_NAME, __version__
+from .i18n import T, detect_lang
+from .models import ScanResult
+from .oui import normalize_mac
+from .render import Style, render_summary, render_table, supports_color
+from .store import Store
+
+COMMANDS = ("scan", "web", "watch", "report", "known", "update-oui", "plugins")
+
+
+def _add_scan_args(p: argparse.ArgumentParser) -> None:
+    g = p.add_argument_group("scan")
+    g.add_argument("--demo", action="store_true", help="show fake demo devices, no scan")
+    g.add_argument("--no-ports", action="store_true", help="skip the quick check of common ports")
+    g.add_argument("--no-names", action="store_true", help="skip hostname lookups (mDNS / reverse DNS)")
+    g.add_argument("--timeout", type=float, default=1.0, help="ping timeout per host in seconds (default 1)")
+    r = p.add_argument_group("router (optional, read-only)")
+    r.add_argument("--mikrotik", metavar="HOST", help="read DHCP names and per-device traffic from a MikroTik router")
+    r.add_argument("--router", default="mikrotik", help="router plugin to use with --router-host (default mikrotik)")
+    r.add_argument("--router-host", metavar="HOST", help="router address for the chosen --router plugin")
+    r.add_argument("--router-user", default=os.environ.get("WHOSONMYWIFI_ROUTER_USER", "admin"))
+    r.add_argument("--router-port", type=int, help="API port (MikroTik: 8728, or 8729 with --router-ssl)")
+    r.add_argument("--router-ssl", action="store_true", help="use the TLS API (MikroTik api-ssl)")
+    r.add_argument("--router-insecure", action="store_true", help="accept the router's self-signed TLS certificate")
+    r.add_argument("--router-interface", help="interface for the traffic sample (default: auto, usually 'bridge')")
+    r.add_argument("--sample", type=int, default=3, help="seconds of live traffic to sample (default 3, 0 = off)")
+    a = p.add_argument_group("AI (optional, off by default)")
+    a.add_argument(
+        "--ai", metavar="PROVIDER", default=None, help="anthropic | openai | gemini | ollama | command (or set WHOSONMYWIFI_AI)"
+    )
+    a.add_argument("--ai-model", default=None, help="model name for the AI provider")
+
+
+def build_parser() -> argparse.ArgumentParser:
+    common = argparse.ArgumentParser(add_help=False)
+    common.add_argument(
+        "--lang", choices=["en", "id"], default=argparse.SUPPRESS, help="language (default: your system language)"
+    )
+    common.add_argument("--no-color", action="store_true", default=argparse.SUPPRESS, help="plain output")
+
+    p = argparse.ArgumentParser(
+        prog="whos-on-my-wifi",
+        description=f"{APP_NAME}: see every device on your own WiFi. Only scans the network you are on.",
+        parents=[common],
+    )
+    p.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
+    sub = p.add_subparsers(dest="cmd")
+
+    s = sub.add_parser("scan", parents=[common], help="scan your network and print a table (default)")
+    _add_scan_args(s)
+    s.add_argument("--json", action="store_true", help="print JSON instead of a table")
+
+    w = sub.add_parser("web", parents=[common], help="open the live network map in your browser")
+    _add_scan_args(w)
+    w.add_argument("--port", type=int, default=8787)
+    w.add_argument("--interval", type=int, default=60, help="rescan every N seconds (0 = only on demand)")
+    w.add_argument("--no-open", action="store_true", help="don't open the browser automatically")
+    w.add_argument("--notify", action="store_true", help="desktop notification when a new device joins")
+
+    wa = sub.add_parser("watch", parents=[common], help="keep scanning and alert when a new device joins")
+    _add_scan_args(wa)
+    wa.add_argument("--interval", type=int, default=120, help="seconds between scans (default 120)")
+    wa.add_argument("--notify", action="store_true", help="desktop notification too")
+
+    rp = sub.add_parser("report", parents=[common], help="make a shareable WiFi Report Card (SVG)")
+    _add_scan_args(rp)
+    rp.add_argument("-o", "--output", default="wifi-report-card.svg")
+
+    k = sub.add_parser("known", parents=[common], help="label the devices you recognize")
+    ksub = k.add_subparsers(dest="kcmd")
+    ksub.add_parser("list", parents=[common])
+    ka = ksub.add_parser("add", parents=[common])
+    ka.add_argument("mac")
+    ka.add_argument("name", nargs="+")
+    kr = ksub.add_parser("remove", parents=[common])
+    kr.add_argument("mac")
+
+    sub.add_parser("update-oui", parents=[common], help="download the latest vendor list from IEEE")
+    sub.add_parser("plugins", parents=[common], help="list router plugins")
+    return p
+
+
+# --- helpers ---------------------------------------------------------------
+
+
+def make_router(args, lan):
+    host = args.mikrotik or args.router_host
+    if not host:
+        return None
+    from .routers import get
+
+    name = "mikrotik" if args.mikrotik else args.router
+    password = os.environ.get("WHOSONMYWIFI_ROUTER_PASSWORD")
+    if password is None:
+        if not sys.stdin.isatty():
+            raise SystemExit("set WHOSONMYWIFI_ROUTER_PASSWORD to use the router API non-interactively")
+        password = getpass.getpass(T(args.lang)("mikrotik_password", user=args.router_user, host=host))
+    return get(name)(
+        host,
+        args.router_user,
+        password,
+        port=args.router_port,
+        ssl=args.router_ssl,
+        insecure=args.router_insecure,
+        interface=args.router_interface,
+        lan=lan,
+    )
+
+
+def make_scanner(args, t: T, store: Store | None, quiet: bool = False):
+    """Return a zero-arg function that performs one scan."""
+    if args.demo:
+        from .demo import demo_result
+
+        return lambda: demo_result(args.lang)
+
+    from . import netinfo
+    from .scan import ScanOptions, run_scan
+
+    local = netinfo.detect()
+    if local is None:
+        raise SystemExit(t("no_network"))
+    if not netinfo.is_home_range(local.network):
+        raise SystemExit(t("not_private", net=local.cidr))
+    notes = []
+    if local.clamped_from:
+        notes.append(t("too_big", net=local.clamped_from, small=local.cidr))
+    from .ai import resolve_provider
+
+    try:
+        provider = resolve_provider(args.ai)
+    except ValueError as exc:
+        raise SystemExit(str(exc)) from exc
+    if provider and not quiet:
+        print(t("ai_on", provider=provider), file=sys.stderr)
+    router = make_router(args, local.network)
+    opts = ScanOptions(
+        ports=not args.no_ports,
+        names=not args.no_names,
+        ping_timeout=args.timeout,
+        router=router,
+        router_sample=args.sample,
+        ai_provider=provider,
+        ai_model=args.ai_model,
+        lang=args.lang,
+        notes=notes,
+    )
+
+    def once() -> ScanResult:
+        if not quiet:
+            print(t("scanning", net=local.cidr), file=sys.stderr)
+        return run_scan(opts, store, local)
+
+    return once
+
+
+def notify(title: str, body: str) -> None:
+    try:
+        if sys.platform == "darwin":
+            script = f"display notification {json.dumps(body)} with title {json.dumps(title)}"
+            subprocess.run(["osascript", "-e", script], timeout=5, check=False)
+        elif sys.platform.startswith("linux") and shutil.which("notify-send"):
+            subprocess.run(["notify-send", title, body], timeout=5, check=False)
+        elif sys.platform == "win32":
+            ps = (
+                "[reflection.assembly]::loadwithpartialname('System.Windows.Forms') | Out-Null;"
+                "$n=New-Object System.Windows.Forms.NotifyIcon;$n.Icon=[System.Drawing.SystemIcons]::Information;"
+                f"$n.Visible=$true;$n.ShowBalloonTip(8000,{json.dumps(title)},{json.dumps(body)},'Warning');Start-Sleep 9"
+            )
+            subprocess.Popen(["powershell", "-NoProfile", "-Command", ps])
+    except Exception:
+        pass
+
+
+def _new_device_line(d, t: T) -> str:
+    name = d.display_name or d.vendor or t("t_unknown")
+    return f"{name} · {d.ip} · {t.type_label(d.device_type)} · {d.mac}"
+
+
+# --- commands --------------------------------------------------------------
+
+
+def cmd_scan(args, t: T) -> int:
+    store = None if args.demo else Store()
+    res = make_scanner(args, t, store, quiet=args.json)()
+    if args.json:
+        print(json.dumps(res.to_dict(), indent=2, ensure_ascii=False))
+        return 0
+    color = False if args.no_color else None
+    st = Style(supports_color() if color is None else False)
+    if res.demo:
+        print(st.dim(t("demo_note")))
+    print()
+    print(render_table(res, t, color=color))
+    print()
+    print(t("scan_done", n=len(res.devices), secs=res.duration))
+    print(render_summary(res, t, color=color))
+    return 0
+
+
+def cmd_web(args, t: T) -> int:
+    from .web import Dashboard, serve
+
+    store = None if args.demo else Store()
+    scan = make_scanner(args, t, store, quiet=False)
+
+    def on_new(devs):
+        for d in devs:
+            line = _new_device_line(d, t)
+            print("🚨 " + t("status_new") + ": " + line, file=sys.stderr)
+            if args.notify:
+                notify(APP_NAME, line)
+
+    dash = Dashboard(scan, store, args.lang if args.lang_explicit else None, interval=args.interval, on_new=on_new)
+    try:
+        httpd, url = serve(dash, port=args.port, open_browser=not args.no_open)
+    except OSError as exc:
+        raise SystemExit(f"port {args.port}: {exc}") from exc
+    print(t("dashboard_at", url=url))
+    try:
+        httpd.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    return 0
+
+
+def cmd_watch(args, t: T) -> int:
+    store = None if args.demo else Store()
+    scan = make_scanner(args, t, store, quiet=True)
+    st = Style(False if args.no_color else supports_color())
+    seen: set[str] = set()
+    first = True
+    try:
+        while True:
+            res = scan()
+            stamp = time.strftime("%H:%M:%S")
+            current = {d.mac or d.ip for d in res.devices}
+            fresh = [d for d in res.devices if (d.mac or d.ip) not in seen and (not first or d.is_new)]
+            if first:
+                print(st.dim(f"[{stamp}] {t('scan_done', n=len(res.devices), secs=res.duration)}"))
+            for d in fresh:
+                line = _new_device_line(d, t)
+                print(st.red(f"[{stamp}] 🚨 {t('status_new')}: {line}") + "\a")
+                if args.notify:
+                    notify(APP_NAME, line)
+            seen |= current
+            first = False
+            if args.demo:
+                return 0
+            time.sleep(max(10, args.interval))
+    except KeyboardInterrupt:
+        return 0
+
+
+def cmd_report(args, t: T) -> int:
+    from .report import report_svg
+
+    store = None if args.demo else Store()
+    res = make_scanner(args, t, store)()
+    with open(args.output, "w", encoding="utf-8") as f:
+        f.write(report_svg(res, t))
+    print(args.output)
+    return 0
+
+
+def cmd_known(args, t: T) -> int:
+    store = Store()
+    if args.kcmd == "add":
+        try:
+            mac = normalize_mac(args.mac)
+        except ValueError:
+            print(t("bad_mac", mac=args.mac), file=sys.stderr)
+            return 2
+        name = " ".join(args.name)
+        store.add_known(mac, name)
+        store.save()
+        print(t("known_added", mac=mac, name=name))
+        return 0
+    if args.kcmd == "remove":
+        try:
+            mac = normalize_mac(args.mac)
+        except ValueError:
+            print(t("bad_mac", mac=args.mac), file=sys.stderr)
+            return 2
+        ok = store.remove_known(mac)
+        store.save()
+        print(t("known_removed", mac=mac) if ok else t("known_missing", mac=mac))
+        return 0
+    if not store.known:
+        print(t("known_empty"))
+    for mac, name in sorted(store.known.items(), key=lambda kv: kv[1].lower()):
+        print(f"{mac}  {name}")
+    return 0
+
+
+def cmd_update_oui(args, t: T) -> int:
+    from .oui import update_oui
+
+    n = update_oui()
+    print(f"OK: {n} vendors")
+    return 0
+
+
+def cmd_plugins(args, t: T) -> int:
+    from .routers import available
+
+    for name, cls in sorted(available().items()):
+        doc = (cls.__doc__ or "").strip().splitlines()
+        print(f"{name:12} {doc[0] if doc else ''}")
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    argv = list(sys.argv[1:] if argv is None else argv)
+    # `whos-on-my-wifi` alone, or with only flags, means `scan`
+    if not any(a in COMMANDS for a in argv) and not any(a in ("-h", "--help", "--version") for a in argv):
+        argv = ["scan", *argv]
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    args.lang = getattr(args, "lang", None)
+    args.no_color = getattr(args, "no_color", False)
+    args.lang_explicit = bool(args.lang)
+    args.lang = detect_lang(args.lang)
+    t = T(args.lang)
+    handlers = {
+        "scan": cmd_scan,
+        "web": cmd_web,
+        "watch": cmd_watch,
+        "report": cmd_report,
+        "known": cmd_known,
+        "update-oui": cmd_update_oui,
+        "plugins": cmd_plugins,
+    }
+    if args.cmd is None:
+        parser.print_help()
+        return 0
+    try:
+        return handlers[args.cmd](args, t)
+    except KeyboardInterrupt:
+        return 130
+    except BrokenPipeError:  # e.g. `whos-on-my-wifi | head`
+        try:
+            sys.stdout = open(os.devnull, "w")  # noqa: SIM115
+        except OSError:
+            pass
+        return 0

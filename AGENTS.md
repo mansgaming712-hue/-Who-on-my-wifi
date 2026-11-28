@@ -1,0 +1,87 @@
+# AGENTS.md
+
+Guide for AI coding agents (Codex, Claude Code, Cursor, Gemini CLI, Aider...) and humans working on this repo.
+
+## What this is
+
+**Who's On My WiFi** (`whos-on-my-wifi`, commands `whos-on-my-wifi` / `wifiwho`): a Python CLI + local web
+dashboard that lists the devices on the user's **own** current network, guesses what each one is, flags
+unknown/new devices, and optionally reads per-device traffic from a MikroTik router. UI in English and
+Bahasa Indonesia.
+
+## Hard rules (never break these)
+
+1. **Own network only.** The scan target always comes from `netinfo.detect()`: the network this computer is on,
+   private home ranges only (`netinfo.HOME_RANGES`), clamped to a /24 when bigger than `MAX_HOSTS`.
+   Never add an option to scan an arbitrary range or a public IP.
+2. **Look, don't touch.** No attacks, deauth, kicking/blocking devices, ARP spoofing, password guessing, traffic
+   interception or sniffing. Router plugins are **read-only**: no command that changes router config.
+3. **No fake numbers.** If something can't be measured (bandwidth without a router plugin), show that it's
+   unavailable. Never estimate or invent values. Fake data only in `demo.py`, and the UI says it's a demo.
+4. **i18n: every user-facing string in English AND Bahasa Indonesia.** That means `i18n.STRINGS["en"]` and
+   `["id"]`, the `WEB` object in `static/index.html`, and `report.TEXT`. Placeholders must match.
+   `tests/test_i18n.py` enforces it. Don't hard-code English in output.
+5. **Privacy.** Never send MAC addresses or full IPs to an AI provider (`ai.build_payload` only sends vendor,
+   hostname, ports and `.last-octet`). The Report Card has no IPs, MACs, hostnames or labels. Never log or save
+   router passwords or API keys. The dashboard binds to `127.0.0.1`, checks `Host`, needs `X-Token` on POST.
+6. **Zero runtime dependencies.** Core = Python standard library only, Python ≥ 3.9. AI SDKs are optional extras
+   imported lazily inside their functions.
+7. Never put real MAC addresses, public IPs, passwords or keys in code, tests, fixtures or screenshots.
+
+## Layout
+
+```
+src/whosonmywifi/
+  cli.py          argparse entry point: scan (default), web, watch, report, known, update-oui, plugins
+  netinfo.py      local IP, prefix, gateway; HOME_RANGES; clamp to /24
+  discover.py     ping + UDP poke sweep, ARP table parsers (Linux/macOS/Windows), reverse DNS, port check
+  mdns.py         tiny unicast mDNS PTR lookup (names like "Ayu-MacBook-Air")
+  oui.py          MAC helpers, vendor lookup from data/oui.tsv.gz, randomized-MAC detection
+  classify.py     device type scoring from data/fingerprints.json (+ user rules in the config dir)
+  scan.py         run_scan(): orchestration, router merge, labels, first/last seen, sorting
+  models.py       Device and ScanResult dataclasses (to_dict() feeds --json and the dashboard)
+  store.py        JSON state in the config dir (WHOSONMYWIFI_HOME overrides): labels, seen times
+  ai.py           optional AI guess: anthropic | openai | gemini | ollama | command
+  render.py       terminal table and summary (NO_COLOR, FORCE_COLOR, WHOSONMYWIFI_NO_EMOJI)
+  report.py       WiFi Report Card SVG (privacy-safe) and the A-F grade
+  web.py          ThreadingHTTPServer dashboard + JSON API
+  demo.py         13 fake devices for --demo, screenshots and the promo video
+  i18n.py         STRINGS (en/id), detect_lang(), T translator
+  routers/        plugin system: base.py (RouterSource, RouterData), mikrotik.py (RouterOS API client)
+  static/index.html   single-file dashboard (canvas radar map, no build step, no CDN)
+  data/           oui.tsv.gz (IEEE vendors), fingerprints.json (community rules)
+tests/            pytest, no network needed (conftest isolates WHOSONMYWIFI_HOME)
+docs/             MIKROTIK.md, ROUTER_PLUGINS.md, GOOD_FIRST_ISSUES.md, img/
+promo/            Remotion promo video source (Node; not part of the Python package)
+```
+
+## Commands
+
+```bash
+pip install -e ".[dev]"     # set up
+pytest                      # all tests, ~1 s, no network
+ruff check .                # lint (must be clean)
+ruff format .               # format (CI runs ruff format --check)
+wifiwho --demo              # terminal table with fake devices
+wifiwho web --demo          # dashboard with fake devices: use this for any UI work
+```
+
+CI runs ruff + pytest on Ubuntu, macOS and Windows for Python 3.9 to 3.13.
+
+## Conventions
+
+- `from __future__ import annotations` at the top of modules; type hints everywhere; line length 130.
+- Parsers are pure functions that take command output as a string, so they can be tested with sample text.
+  Shelling out is kept in small `_run()` helpers. Add a test with a real-looking sample for any new parser.
+- Subprocess calls always have a timeout and never `shell=True`.
+- A new CLI message: add a key to both languages in `i18n.py`, then use `t("key", ...)`.
+- A new device type: add it to `classify.DEVICE_TYPES` and `ICONS`, plus `t_<type>` strings in both languages.
+- A new fingerprint: edit `data/fingerprints.json`, add a case in `tests/test_classify.py`.
+- A new router: see `docs/ROUTER_PLUGINS.md`; test against a fake server like `tests/test_mikrotik.py`.
+- Keep the dashboard a single dependency-free HTML file served from the package.
+- Docs that users read come in both languages (README.md + README.id.md; MIKROTIK.md has both sections).
+
+## Before you finish
+
+- `pytest` and `ruff check .` pass, `ruff format --check .` is clean.
+- Re-read the hard rules above against your diff.

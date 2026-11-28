@@ -1,0 +1,342 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Who's On My WiFi</title>
+<style>
+  :root {
+    --bg: #070b18; --panel: rgba(255,255,255,0.05); --border: rgba(255,255,255,0.09);
+    --text: #e2e8f0; --muted: #94a3b8; --accent: #818cf8; --accent2: #22d3ee;
+    --ok: #22c55e; --warn: #facc15; --bad: #f87171;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    background: radial-gradient(1200px 800px at 20% -10%, #1e1b4b 0%, transparent 60%),
+                radial-gradient(900px 700px at 110% 110%, #083344 0%, transparent 60%), var(--bg);
+    color: var(--text); font: 15px/1.45 Inter, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    display: flex; flex-direction: column;
+  }
+  header { display: flex; align-items: center; gap: 16px; padding: 16px 24px; flex-wrap: wrap; }
+  .logo { font-size: 26px; }
+  h1 { font-size: 20px; margin: 0; letter-spacing: .2px; }
+  .tag { color: var(--muted); font-size: 13px; }
+  .spacer { flex: 1; }
+  button, .btn {
+    background: var(--panel); color: var(--text); border: 1px solid var(--border); border-radius: 10px;
+    padding: 8px 14px; font: inherit; cursor: pointer; text-decoration: none; display: inline-flex; gap: 6px; align-items: center;
+  }
+  button:hover, .btn:hover { border-color: var(--accent); }
+  button.primary { background: linear-gradient(135deg, #6366f1, #06b6d4); border: 0; font-weight: 600; }
+  .seg { display: inline-flex; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+  .seg button { border: 0; border-radius: 0; background: transparent; padding: 8px 12px; }
+  .seg button.on { background: var(--accent); color: #0b1020; font-weight: 700; }
+  main { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) 420px; gap: 16px; padding: 0 24px 20px; min-height: 0; }
+  @media (max-width: 1000px) { main { grid-template-columns: 1fr; } #mapwrap { height: 60vh; } }
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 18px; backdrop-filter: blur(8px); }
+  #mapwrap { position: relative; overflow: hidden; min-height: 420px; }
+  canvas { width: 100%; height: 100%; display: block; }
+  #stats { position: absolute; left: 16px; top: 14px; display: flex; gap: 10px; flex-wrap: wrap; }
+  .chip { background: rgba(0,0,0,.35); border: 1px solid var(--border); border-radius: 999px; padding: 6px 12px; font-size: 13px; }
+  .chip b { font-size: 15px; }
+  #bwnote { position: absolute; left: 16px; bottom: 12px; right: 16px; color: var(--muted); font-size: 12px; }
+  #tip { position: absolute; pointer-events: none; background: rgba(7,11,24,.92); border: 1px solid var(--border);
+         border-radius: 10px; padding: 8px 10px; font-size: 12px; display: none; max-width: 260px; }
+  aside { display: flex; flex-direction: column; min-height: 0; }
+  aside .head { padding: 14px 16px 8px; display: flex; align-items: center; gap: 8px; }
+  aside .head h2 { font-size: 15px; margin: 0; }
+  #filter { flex: 1; background: rgba(0,0,0,.25); border: 1px solid var(--border); color: var(--text); border-radius: 8px; padding: 6px 10px; font: inherit; }
+  #list { overflow: auto; padding: 0 8px 8px; flex: 1; }
+  .dev { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 10px; border-radius: 12px; cursor: pointer; }
+  .dev:hover, .dev.sel { background: rgba(129,140,248,.12); }
+  .dev .ic { font-size: 24px; text-align: center; }
+  .dev .nm { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .dev .sub { color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .badge { font-size: 11px; padding: 2px 8px; border-radius: 999px; font-weight: 700; white-space: nowrap; }
+  .b-new { background: var(--bad); color: #1b0606; animation: blink 1.2s infinite; }
+  .b-unknown { background: var(--warn); color: #1b1400; }
+  .b-known { background: rgba(34,197,94,.18); color: var(--ok); }
+  .b-self { background: rgba(34,211,238,.18); color: var(--accent2); }
+  @keyframes blink { 50% { opacity: .55; } }
+  #detail { border-top: 1px solid var(--border); padding: 12px 16px; display: none; max-height: 45%; overflow: auto; }
+  #detail .row { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; padding: 2px 0; }
+  #detail .row span:first-child { color: var(--muted); }
+  #detail form { display: flex; gap: 8px; margin-top: 10px; }
+  #detail input { flex: 1; background: rgba(0,0,0,.25); border: 1px solid var(--border); color: var(--text); border-radius: 8px; padding: 7px 10px; font: inherit; }
+  footer { color: var(--muted); font-size: 12px; padding: 0 24px 14px; display: flex; gap: 16px; flex-wrap: wrap; }
+  footer a { color: var(--muted); }
+  #err { color: var(--bad); }
+</style>
+</head>
+<body>
+<header>
+  <span class="logo">📡</span>
+  <div>
+    <h1>Who's On My WiFi</h1>
+    <div class="tag" data-t="tagline"></div>
+  </div>
+  <div class="spacer"></div>
+  <span id="scanstate" class="tag"></span>
+  <button class="primary" id="rescan">⟳ <span data-t="w_rescan"></span></button>
+  <a class="btn" id="report" target="_blank" rel="noopener">🏅 <span data-t="w_report"></span></a>
+  <div class="seg" id="langseg"><button data-lang="en">EN</button><button data-lang="id">ID</button></div>
+</header>
+<main>
+  <section class="card" id="mapwrap">
+    <canvas id="map"></canvas>
+    <div id="stats"></div>
+    <div id="bwnote"></div>
+    <div id="tip"></div>
+  </section>
+  <aside class="card">
+    <div class="head"><h2 data-t="w_devices"></h2><input id="filter" autocomplete="off"></div>
+    <div id="list"></div>
+    <div id="detail"></div>
+  </aside>
+</main>
+<footer>
+  <span id="err"></span>
+  <span data-t="ethics"></span>
+  <span class="spacer"></span>
+  <a href="https://github.com/mansgaming712-hue/whos-on-my-wifi" target="_blank" rel="noopener">GitHub</a>
+  <span id="ver"></span>
+</footer>
+<script>
+"use strict";
+const TOKEN = "__TOKEN__";
+const WEB = {
+  en: { w_rescan: "Scan again", w_report: "Report card", w_devices: "Devices", w_filter: "Search name, IP, vendor…",
+        w_scanning: "Scanning…", w_last: "Last scan {s}s ago", w_total: "devices", w_unknown: "who's this?", w_new: "new",
+        w_label: "Name this device", w_save: "Save", w_vendor: "Vendor", w_mac: "MAC", w_ports: "Open ports",
+        w_seen: "First seen", w_reason: "Why this type", w_ai: "AI guess", w_traffic: "Traffic now",
+        w_demo: "DEMO: fake devices", w_none: "-", w_nodata: "Waiting for the first scan…", w_private: "private MAC" },
+  id: { w_rescan: "Scan ulang", w_report: "Rapor WiFi", w_devices: "Perangkat", w_filter: "Cari nama, IP, merek…",
+        w_scanning: "Lagi scan…", w_last: "Scan terakhir {s} detik lalu", w_total: "perangkat", w_unknown: "siapa nih?", w_new: "baru",
+        w_label: "Kasih nama perangkat ini", w_save: "Simpan", w_vendor: "Merek", w_mac: "MAC", w_ports: "Port terbuka",
+        w_seen: "Pertama kelihatan", w_reason: "Kenapa jenis ini", w_ai: "Tebakan AI", w_traffic: "Pemakaian sekarang",
+        w_demo: "DEMO: perangkat palsu", w_none: "-", w_nodata: "Nunggu scan pertama…", w_private: "MAC acak" },
+};
+let S = null, lang = "en", selected = null, filterText = "";
+const nodes = new Map();   // ip -> visual node state
+const canvas = document.getElementById("map"), ctx = canvas.getContext("2d");
+
+function pickLang(forced) {
+  try { const saved = localStorage.getItem("womw-lang"); if (saved) return saved; } catch (e) {}
+  if (forced) return forced;
+  return (navigator.language || "en").toLowerCase().startsWith("id") ? "id" : "en";
+}
+function t(k, vars) {
+  const pool = Object.assign({}, S ? S.strings.en : {}, WEB.en, S ? S.strings[lang] : {}, WEB[lang]);
+  let s = pool[k] || k;
+  if (vars) for (const [a, b] of Object.entries(vars)) s = s.replace("{" + a + "}", b);
+  return s;
+}
+function typeLabel(tp) { return t("t_" + tp); }
+function esc(s) { return String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+function status(d) {
+  if (d.is_self) return "self";
+  if (d.is_new) return "new";
+  if (d.label || d.is_gateway) return "known";
+  return "unknown";
+}
+function rate(bps) { if (bps == null) return ""; return bps >= 1e6 ? (bps/1e6).toFixed(1)+" Mbps" : (bps/1e3).toFixed(0)+" kbps"; }
+function nameOf(d) { return d.label || d.hostname || (d.ai_guess ? "~" + d.ai_guess : "") || (d.is_gateway ? t("router") : typeLabel(d.device_type)); }
+
+function applyLang() {
+  document.documentElement.lang = lang;
+  document.querySelectorAll("[data-t]").forEach(el => el.textContent = t(el.dataset.t));
+  document.getElementById("filter").placeholder = t("w_filter");
+  document.querySelectorAll("#langseg button").forEach(b => b.classList.toggle("on", b.dataset.lang === lang));
+  document.getElementById("report").href = "/api/report.svg?lang=" + lang;
+  render();
+}
+
+async function load() {
+  try {
+    const r = await fetch("/api/state", { cache: "no-store" });
+    const first = !S;
+    S = await r.json();
+    if (first) { lang = pickLang(S.lang); applyLang(); }
+    syncNodes(); render();
+  } catch (e) { document.getElementById("err").textContent = String(e); }
+}
+async function post(path, body) {
+  const r = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json", "X-Token": TOKEN }, body: JSON.stringify(body || {}) });
+  return r.json();
+}
+
+function devices() { return S && S.result ? S.result.devices : []; }
+
+function render() {
+  if (!S) return;
+  const res = S.result, list = document.getElementById("list");
+  document.getElementById("ver").textContent = "v" + S.version;
+  document.getElementById("err").textContent = S.error || "";
+  const ago = res ? Math.max(0, Math.round(S.now - res.started_at)) : 0;
+  document.getElementById("scanstate").textContent = S.scanning ? t("w_scanning") : (res ? t("w_last", { s: ago }) : "");
+  if (!res) { list.innerHTML = `<div class="dev"><div></div><div class="sub">${esc(t("w_nodata"))}</div></div>`; return; }
+  const devs = res.devices;
+  const unk = devs.filter(d => status(d) === "unknown").length, nw = devs.filter(d => d.is_new).length;
+  document.getElementById("stats").innerHTML =
+    (res.demo ? `<span class="chip">🎭 ${esc(t("w_demo"))}</span>` : "") +
+    `<span class="chip"><b>${devs.length}</b> ${esc(t("w_total"))}</span>` +
+    `<span class="chip" style="color:var(--warn)"><b>${unk}</b> ${esc(t("w_unknown"))}</span>` +
+    (nw ? `<span class="chip" style="color:var(--bad)"><b>${nw}</b> ${esc(t("w_new"))}</span>` : "") +
+    `<span class="chip">🌐 ${esc(res.network)}</span>`;
+  document.getElementById("bwnote").textContent = res.bandwidth_source
+    ? t("bw_mikrotik", { source: res.bandwidth_source, secs: res.bandwidth_seconds }) : t("bw_unavailable");
+  const f = filterText.toLowerCase();
+  list.innerHTML = devs.filter(d => !f || [nameOf(d), d.ip, d.vendor, d.mac, typeLabel(d.device_type)].join(" ").toLowerCase().includes(f)).map(d => {
+    const st = status(d);
+    const badge = st === "self" ? t("you") : st === "new" ? t("status_new") : st === "known" ? t("status_known") : t("status_unknown");
+    const bw = d.rx_bps != null ? ` · ↓${rate(d.rx_bps)}` : "";
+    return `<div class="dev ${selected === d.ip ? "sel" : ""}" data-ip="${esc(d.ip)}">
+      <div class="ic">${S.icons[d.device_type] || "❓"}</div>
+      <div><div class="nm">${esc(nameOf(d))}</div><div class="sub">${esc(d.ip)} · ${esc(typeLabel(d.device_type))} · ${esc(d.vendor || (d.randomized_mac ? t("w_private") : "?"))}${esc(bw)}</div></div>
+      <span class="badge b-${st}">${esc(badge)}</span></div>`;
+  }).join("");
+  list.querySelectorAll(".dev[data-ip]").forEach(el => el.onclick = () => select(el.dataset.ip));
+  renderDetail();
+}
+
+function renderDetail() {
+  const box = document.getElementById("detail"), d = devices().find(x => x.ip === selected);
+  if (!d) { box.style.display = "none"; return; }
+  box.style.display = "block";
+  const row = (k, v) => v ? `<div class="row"><span>${esc(t(k))}</span><span>${esc(v)}</span></div>` : "";
+  const seen = d.first_seen ? new Date(d.first_seen * 1000).toLocaleString(lang === "id" ? "id-ID" : undefined) : "";
+  const bw = d.rx_bps != null ? `↓ ${rate(d.rx_bps)}  ↑ ${rate(d.tx_bps)}` : "";
+  box.innerHTML = `<div class="nm" style="font-size:16px;margin-bottom:6px">${S.icons[d.device_type] || ""} ${esc(nameOf(d))}</div>` +
+    row("col_ip", d.ip) + row("w_mac", d.mac + (d.randomized_mac ? " (" + t("w_private") + ")" : "")) + row("w_vendor", d.vendor) +
+    row("col_type", typeLabel(d.device_type)) + row("w_reason", d.type_reason) + row("w_ai", d.ai_guess) +
+    row("w_ports", (d.open_ports || []).join(", ")) + row("w_traffic", bw) + row("w_seen", seen) +
+    (d.mac && !S.result.demo ? `<form id="lf"><input id="lname" maxlength="60" placeholder="${esc(t("w_label"))}" value="${esc(d.label)}"><button>${esc(t("w_save"))}</button></form>` : "");
+  const lf = document.getElementById("lf");
+  if (lf) lf.onsubmit = async (e) => { e.preventDefault(); await post("/api/known", { mac: d.mac, name: document.getElementById("lname").value }); load(); };
+}
+function select(ip) { selected = selected === ip ? null : ip; render(); }
+
+// ---- animated network map -------------------------------------------
+function syncNodes() {
+  const devs = devices(), seen = new Set();
+  const others = devs.filter(d => !d.is_gateway);
+  const order = ["computer","phone","tablet","tv","media","speaker","console","iot","camera","printer","nas","ap","unknown"];
+  others.sort((a, b) => order.indexOf(a.device_type) - order.indexOf(b.device_type));
+  others.forEach((d, i) => {
+    seen.add(d.ip);
+    const angle = (i / Math.max(1, others.length)) * Math.PI * 2 - Math.PI / 2;
+    let n = nodes.get(d.ip);
+    if (!n) { n = { born: performance.now(), x: 0, y: 0, packets: [] }; nodes.set(d.ip, n); }
+    n.d = d; n.angle = angle; n.ring = i % 2 ? 0.92 : 0.78;
+  });
+  const gw = devs.find(d => d.is_gateway);
+  for (const ip of [...nodes.keys()]) if (!seen.has(ip)) nodes.delete(ip);
+  nodes.gw = gw;
+}
+
+function resize() {
+  const r = canvas.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+  canvas.width = r.width * dpr; canvas.height = r.height * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+window.addEventListener("resize", resize);
+
+function draw(now) {
+  const W = canvas.clientWidth, H = canvas.clientHeight, cx = W / 2, cy = H / 2 + 10;
+  const R = Math.min(W, H) * 0.38;
+  ctx.clearRect(0, 0, W, H);
+  // radar rings + sweep
+  for (let i = 1; i <= 3; i++) {
+    ctx.beginPath(); ctx.arc(cx, cy, (R * i) / 3 + 20, 0, Math.PI * 2);
+    ctx.strokeStyle = "rgba(129,140,248,0.08)"; ctx.lineWidth = 1; ctx.stroke();
+  }
+  const sweep = (now / 2600) % (Math.PI * 2);
+  const g = ctx.createConicGradient ? ctx.createConicGradient(sweep, cx, cy) : null;
+  if (g) {
+    g.addColorStop(0, "rgba(34,211,238,0.18)"); g.addColorStop(0.08, "rgba(34,211,238,0)"); g.addColorStop(1, "rgba(34,211,238,0)");
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, cy, R + 40, 0, Math.PI * 2); ctx.fill();
+  }
+  const list = [...nodes.values()];
+  for (const n of list) {
+    const bob = Math.sin(now / 1400 + n.angle * 3) * 6;
+    const tx = cx + Math.cos(n.angle + now / 90000) * R * n.ring, ty = cy + Math.sin(n.angle + now / 90000) * R * n.ring + bob;
+    if (!n.init) { n.x = cx; n.y = cy; n.init = true; }
+    n.x += (tx - n.x) * 0.08; n.y += (ty - n.y) * 0.08;
+    const st = status(n.d);
+    // link
+    ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(n.x, n.y);
+    ctx.strokeStyle = st === "new" ? "rgba(248,113,113,0.45)" : st === "unknown" ? "rgba(250,204,21,0.25)" : "rgba(129,140,248,0.22)";
+    ctx.lineWidth = selected === n.d.ip ? 2.5 : 1.2; ctx.stroke();
+    // packets: more & faster with more traffic
+    const mbps = (n.d.rx_bps || 0) / 1e6;
+    const want = n.d.rx_bps == null ? 1 : Math.min(8, Math.ceil(mbps / 3));
+    while (n.packets.length < want) n.packets.push(Math.random());
+    n.packets.length = want;
+    const speed = n.d.rx_bps == null ? 0.0025 : 0.003 + Math.min(0.02, mbps / 1500);
+    for (let k = 0; k < n.packets.length; k++) {
+      n.packets[k] = (n.packets[k] + speed) % 1;
+      const p = n.packets[k], px = cx + (n.x - cx) * p, py = cy + (n.y - cy) * p;
+      ctx.beginPath(); ctx.arc(px, py, n.d.rx_bps == null ? 1.6 : 2.4, 0, Math.PI * 2);
+      ctx.fillStyle = st === "new" ? "#f87171" : "#22d3ee"; ctx.fill();
+    }
+  }
+  // router in the middle
+  const pulse = 1 + Math.sin(now / 500) * 0.04;
+  ctx.beginPath(); ctx.arc(cx, cy, 38 * pulse, 0, Math.PI * 2);
+  const rg = ctx.createRadialGradient(cx, cy, 4, cx, cy, 44); rg.addColorStop(0, "#6366f1"); rg.addColorStop(1, "#1e1b4b");
+  ctx.fillStyle = rg; ctx.fill(); ctx.strokeStyle = "#818cf8"; ctx.lineWidth = 2; ctx.stroke();
+  ctx.font = "30px serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText("📡", cx, cy + 1);
+  ctx.font = "600 13px Inter, Segoe UI, sans-serif"; ctx.fillStyle = "#c7d2fe";
+  ctx.fillText(nodes.gw ? (nodes.gw.label || nodes.gw.hostname || t("router")) : t("router"), cx, cy + 58);
+  // device nodes
+  for (const n of list) {
+    const st = status(n.d), age = Math.min(1, (now - n.born) / 600), sc = age < 1 ? 0.4 + 0.6 * easeOutBack(age) : 1;
+    const r = 24 * sc;
+    if (st === "new" || st === "unknown") {
+      const pr = r + 6 + ((now / 30) % 18);
+      ctx.beginPath(); ctx.arc(n.x, n.y, pr, 0, Math.PI * 2);
+      ctx.strokeStyle = st === "new" ? `rgba(248,113,113,${1 - ((now / 30) % 18) / 18})` : `rgba(250,204,21,${0.7 - ((now / 30) % 18) / 26})`;
+      ctx.lineWidth = 2; ctx.stroke();
+    }
+    ctx.beginPath(); ctx.arc(n.x, n.y, r, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(15,23,42,0.95)"; ctx.fill();
+    ctx.strokeStyle = st === "new" ? "#f87171" : st === "unknown" ? "#facc15" : st === "self" ? "#22d3ee" : "#22c55e";
+    ctx.lineWidth = selected === n.d.ip ? 3.5 : 2; ctx.stroke();
+    ctx.font = `${Math.round(22 * sc)}px serif`; ctx.fillStyle = "#fff"; ctx.fillText(S.icons[n.d.device_type] || "❓", n.x, n.y + 1);
+    ctx.font = "600 12px Inter, Segoe UI, sans-serif"; ctx.fillStyle = st === "new" ? "#fca5a5" : st === "unknown" ? "#fde68a" : "#e2e8f0";
+    const label = nameOf(n.d); ctx.fillText(label.length > 18 ? label.slice(0, 17) + "…" : label, n.x, n.y + r + 14);
+    if (st === "new") {
+      ctx.font = "700 10px Inter, sans-serif"; ctx.fillStyle = "#f87171"; ctx.fillText("🚨 " + t("status_new"), n.x, n.y - r - 10);
+    } else if (n.d.rx_bps != null && n.d.rx_bps > 0) {
+      ctx.font = "11px Inter, sans-serif"; ctx.fillStyle = "#67e8f9"; ctx.fillText("↓" + rate(n.d.rx_bps), n.x, n.y + r + 28);
+    }
+  }
+  requestAnimationFrame(draw);
+}
+function easeOutBack(x) { const c1 = 1.70158, c3 = c1 + 1; return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2); }
+
+function hit(e) {
+  const r = canvas.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+  for (const n of nodes.values()) if (Math.hypot(n.x - x, n.y - y) < 28) return { n, x, y };
+  return null;
+}
+canvas.addEventListener("mousemove", e => {
+  const h = hit(e), tip = document.getElementById("tip");
+  canvas.style.cursor = h ? "pointer" : "default";
+  if (!h) { tip.style.display = "none"; return; }
+  const d = h.n.d;
+  tip.innerHTML = `<b>${esc(nameOf(d))}</b><br>${esc(d.ip)} · ${esc(typeLabel(d.device_type))}<br>${esc(d.vendor || "")}`;
+  tip.style.display = "block"; tip.style.left = (h.x + 16) + "px"; tip.style.top = (h.y + 10) + "px";
+});
+canvas.addEventListener("click", e => { const h = hit(e); if (h) select(h.n.d.ip); });
+
+document.getElementById("rescan").onclick = async () => { await post("/api/scan"); setTimeout(load, 400); };
+document.getElementById("filter").oninput = e => { filterText = e.target.value; render(); };
+document.querySelectorAll("#langseg button").forEach(b => b.onclick = () => {
+  lang = b.dataset.lang; try { localStorage.setItem("womw-lang", lang); } catch (e) {} applyLang();
+});
+
+resize(); load(); setInterval(load, 3000); requestAnimationFrame(draw);
+</script>
+</body>
+</html>
