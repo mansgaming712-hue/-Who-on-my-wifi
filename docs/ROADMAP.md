@@ -16,6 +16,8 @@ estimated.
 
 - Device discovery: ping sweep, ARP table (stale entries re-checked on Linux), UPnP, mDNS, NetBIOS, reverse DNS.
 - Brand from the IEEE vendor list (`wifiwho update-oui`), private random MACs labeled as such.
+- DHCP host names and vendor class (option 60) from MikroTik leases, used for the device type; names typed on
+  the router are marked as such.
 - Device type with a confidence level (sure, likely, a guess).
 - Evidence for every device: each fact with its source and time (`wifiwho scan --evidence`, `--json`, dashboard).
 - Per-device traffic from a MikroTik router (read-only API).
@@ -27,8 +29,9 @@ estimated.
 
 ### Next
 
-1. **Better detection:** DHCP host names and vendor class from router leases; read-only lease plugins for common
-   fibre ONTs where they expose them.
+1. **ONT lease plugins:** read-only plugins for common fibre ONTs (Huawei, ZTE, FiberHome). Their web pages
+   differ per ISP firmware and have no documented API, so each one needs pages captured from a real ONT first.
+   Samples are welcome in an issue (with addresses and MACs removed).
 2. **Business mode with local login:** admin and viewer roles, passwords hashed and kept only on your machine.
    Home mode stays login-free.
 3. **New interface:** device list and cards with clear status, a topology view
@@ -68,6 +71,8 @@ nggak pernah menyerang atau memutus perangkat, router cuma dibaca, dan angka yan
 
 - Pencarian perangkat: ping sweep, tabel ARP (entri lama dicek ulang di Linux), UPnP, mDNS, NetBIOS, reverse DNS.
 - Merek dari daftar vendor IEEE (`wifiwho update-oui`), MAC acak ditandai jelas.
+- Nama host dan vendor class DHCP (option 60) dari lease MikroTik, dipakai untuk menebak jenis; nama yang diketik
+  di router ditandai.
 - Jenis perangkat dengan tingkat keyakinan (yakin, kemungkinan, tebakan).
 - Bukti untuk tiap perangkat: tiap data dengan sumber dan waktunya (`wifiwho scan --evidence`, `--json`, dashboard).
 - Pemakaian per perangkat dari router MikroTik (API, cuma baca).
@@ -79,8 +84,9 @@ nggak pernah menyerang atau memutus perangkat, router cuma dibaca, dan angka yan
 
 ### Berikutnya
 
-1. **Deteksi lebih kuat:** nama host dan vendor class dari DHCP lease router; plugin baca-saja untuk ONT fiber
-   yang umum, kalau ONT-nya menyediakan datanya.
+1. **Plugin lease ONT:** plugin baca-saja untuk ONT fiber yang umum (Huawei, ZTE, FiberHome). Halaman web-nya
+   beda-beda per firmware ISP dan nggak punya API resmi, jadi tiap plugin butuh contoh halaman dari ONT asli dulu.
+   Contohnya boleh dikirim lewat issue (alamat dan MAC dihapus dulu).
 2. **Mode bisnis dengan login lokal:** peran admin dan viewer, password di-hash dan cuma disimpan di komputer
    kamu. Mode rumah tetap tanpa login.
 3. **Tampilan baru:** daftar dan kartu perangkat dengan status yang jelas, peta topologi

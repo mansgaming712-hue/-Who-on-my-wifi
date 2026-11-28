@@ -54,10 +54,11 @@ The fastest way to make the tool smarter. Rules live in
 | `vendor` | list of substrings of the vendor name (case-insensitive), as shown in the table's Vendor column |
 | `ports` | list of TCP ports that suggest this type (only ports from `COMMON_PORTS` in `discover.py` are checked) |
 | `hostname` | list of regular expressions matched against the device name (case-insensitive) |
+| `dhcp_class` | optional, regular expressions matched against the DHCP vendor class (option 60, e.g. `android-dhcp-14`, `MSFT 5.0`). Only known when a router plugin reads the leases |
 | `weight` | 1 to 3. How sure the rule is |
 | `note` | optional, what the rule is for |
 
-Scoring: hostname match = 3 × weight, port match = 2 × weight, vendor match = 1 × weight. Every rule that matches
+Scoring: hostname match = 3 × weight, DHCP class match = 3 × weight, port match = 2 × weight, vendor match = 1 × weight. Every rule that matches
 adds points to its type, and the type with the most points wins.
 
 Steps:

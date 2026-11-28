@@ -13,7 +13,7 @@ import time
 
 from . import APP_NAME, __version__
 from .i18n import T, detect_lang
-from .models import ScanResult
+from .models import ScanResult, safe_text
 from .monitor import PresenceTracker
 from .oui import normalize_mac
 from .render import Style, render_evidence, render_summary, render_table, supports_color
@@ -585,8 +585,12 @@ def cmd_known(args, t: T) -> int:
 def cmd_update_oui(args, t: T) -> int:
     from .oui import update_oui
 
-    n = update_oui()
-    print(f"OK: {n} vendors")
+    try:
+        n = update_oui()
+    except (OSError, RuntimeError, ValueError) as exc:  # offline, proxy, a truncated or changed download
+        print(t("oui_failed", err=safe_text(str(exc), 200)), file=sys.stderr)
+        return 1
+    print(t("oui_updated", n=n))
     return 0
 
 

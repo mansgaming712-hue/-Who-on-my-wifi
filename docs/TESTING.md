@@ -33,6 +33,8 @@ For every device it prints the IP, the MAC and where each fact came from. Then c
 
 - [ ] With the read-only user from [MIKROTIK.md](MIKROTIK.md): `wifiwho --mikrotik 192.168.88.1 --router-ssl` shows
       DHCP names and traffic per device.
+- [ ] Android phones and Windows PCs show a "DHCP vendor class" line under Evidence, the same as the lease's
+      `class-id` in WinBox (IP > DHCP Server > Leases).
 - [ ] A wrong password gives one clear line and the scan still finishes.
 - [ ] The router's log shows only logins and reads from the `wifiwho` user, no changes.
 
@@ -46,6 +48,7 @@ For every device it prints the IP, the MAC and where each fact came from. Then c
 ### Edge cases
 
 - [ ] No network (Wi-Fi off): one clear message, no traceback.
+- [ ] `wifiwho update-oui` with the internet unplugged: one clear line, and brands still show afterwards.
 - [ ] On a public network or a big office range, it refuses or shrinks the range to a /24 and says so.
 - [ ] Without admin/root rights everything above still works.
 
@@ -83,6 +86,8 @@ Untuk tiap perangkat ditampilkan IP, MAC dan asal tiap data. Lalu cocokkan:
 
 - [ ] Dengan user baca-saja dari [MIKROTIK.md](MIKROTIK.md#bahasa-indonesia):
       `wifiwho --mikrotik 192.168.88.1 --router-ssl` menampilkan nama DHCP dan pemakaian per perangkat.
+- [ ] HP Android dan PC Windows punya baris "Vendor class DHCP" di Bukti, sama dengan `class-id` lease-nya di
+      WinBox (IP > DHCP Server > Leases).
 - [ ] Password salah menghasilkan satu baris pesan yang jelas dan scan tetap selesai.
 - [ ] Log router cuma menunjukkan login dan baca dari user `wifiwho`, tanpa perubahan.
 
@@ -96,6 +101,7 @@ Untuk tiap perangkat ditampilkan IP, MAC dan asal tiap data. Lalu cocokkan:
 ### Kasus pinggir
 
 - [ ] Tanpa jaringan (Wi-Fi mati): satu pesan yang jelas, tanpa traceback.
+- [ ] `wifiwho update-oui` waktu internet dicabut: satu baris pesan yang jelas, dan merek tetap tampil sesudahnya.
 - [ ] Di jaringan publik atau rentang kantor yang besar: ditolak, atau dikecilkan ke /24 dan ada pesannya.
 - [ ] Tanpa hak admin/root semua di atas tetap jalan.
 

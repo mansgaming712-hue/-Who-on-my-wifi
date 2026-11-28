@@ -99,7 +99,7 @@ Semua yang ditampilkan ada sumbernya, dan bisa kamu cek sendiri.
 - **Daftar perangkat:** ping sweep plus tabel ARP dari OS. Di Linux, entri lama dari perangkat yang sudah pergi dicek ulang lalu dibuang. Perangkat yang lagi tidur bisa belum muncul sampai bangun.
 - **Nama:** dari perangkatnya sendiri (mDNS, NetBIOS, UPnP), lalu DNS lokal, lalu DHCP lease MikroTik kamu. Sumbernya ditampilkan. Kosong kalau nggak ada yang jawab.
 - **Merek:** separuh awal MAC, dari daftar IEEE. Kosong buat MAC acak (privat), karena itu dikarang sendiri sama HP-nya.
-- **Jenis:** poin dari [aturan fingerprint](src/whosonmywifi/data/fingerprints.json) untuk nama, port terbuka dan merek. Beberapa petunjuk yang cocok jadi *yakin*, satu petunjuk nama atau port *kemungkinan*, cuma merek atau skornya mepet *tebakan*. Selain itu "Nggak dikenal".
+- **Jenis:** poin dari [aturan fingerprint](src/whosonmywifi/data/fingerprints.json) untuk nama, port terbuka, merek dan, kalau ada router MikroTik, vendor class DHCP yang dikirim perangkatnya (option 60, misalnya `android-dhcp-14` atau `MSFT 5.0`). Beberapa petunjuk yang cocok jadi *yakin*, satu petunjuk nama atau port *kemungkinan*, cuma merek atau skornya mepet *tebakan*. Selain itu "Nggak dikenal".
 - **Pemakaian:** dari router MikroTik kamu, diukur beberapa detik. Tanpa itu ditulis "Nggak tersedia" dan nggak pernah dikira-kira.
 
 **Cek sendiri.** `wifiwho scan --evidence` nampilin, untuk tiap perangkat, tiap data (IP, MAC, merek, nama, jenis, port, pemakaian), sumbernya dari mana, dan kapan. `wifiwho scan --json` isinya sama di bagian `evidence`, dan di dashboard ada di "Bukti" waktu kamu klik perangkatnya. Cocokkan IP dan MAC-nya dengan daftar DHCP di router atau dengan `arp -a`. Daftar cek lengkap untuk jaringan kamu ada di [docs/TESTING.md](docs/TESTING.md#bahasa-indonesia).
@@ -111,6 +111,8 @@ Yang nggak bisa dilihat, biar kamu tahu di mana bisa salah:
 - **Entri ARP lama:** OS nyimpen alamat perangkat sebentar setelah perangkatnya pergi. Di Linux entri itu dicek ulang lalu dibuang. Di macOS dan Windows, perangkat yang baru pergi bisa masih muncul beberapa menit.
 - **Perangkat yang lagi tidur:** HP yang layarnya mati bisa nggak muncul sampai bangun. Scan lagi, atau sambungkan router supaya daftar DHCP-nya ikut dibaca.
 - **Jaringan lain:** cuma jaringan tempat komputer ini nyambung yang kelihatan. Perangkat di jaringan tamu atau VLAN lain nggak kelihatan.
+- **Jaringan yang cuma IPv6:** komputer ini butuh alamat IPv4. Di jaringan yang cuma IPv6, ditulis jaringannya nggak kedeteksi.
+- **Fingerprint DHCP:** yang dibaca cuma vendor class (option 60), dari lease MikroTik. iPhone, Mac dan kebanyakan perangkat smart home nggak ngirim itu. Daftar option 55 nggak tersedia lewat API router, jadi nggak dipakai.
 
 ## Pemantauan nonstop (kantor ke atas)
 

@@ -238,7 +238,12 @@ class MikroTikSource(RouterSource):
                 info = data.hosts.setdefault(ip, HostInfo())
                 if is_valid_mac(mac):
                     info.mac = normalize_mac(mac)
-                info.hostname = r.get("host-name") or r.get("comment", "") or info.hostname
+                if r.get("host-name"):
+                    info.hostname, info.name_from = r["host-name"], "dhcp"
+                elif r.get("comment"):
+                    info.hostname, info.name_from = r["comment"], "comment"
+                if r.get("class-id"):
+                    info.vendor_class = r["class-id"]
 
             for r in api.talk(["/ip/arp/print"]):
                 ip, mac = r.get("address", ""), r.get("mac-address", "")

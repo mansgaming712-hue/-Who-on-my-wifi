@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "about": "Community device fingerprints. Each rule adds points to a device type when it matches: hostname regex = 3 x weight, open port = 2 x weight, vendor substring = 1 x weight. Highest total wins. Add yours with a PR, see CONTRIBUTING.md.",
+  "about": "Community device fingerprints. Each rule adds points to a device type when it matches: hostname regex = 3 x weight, DHCP vendor class regex (option 60, from router leases) = 3 x weight, open port = 2 x weight, vendor substring = 1 x weight. Highest total wins. Add yours with a PR, see CONTRIBUTING.md.",
   "rules": [
     {"id": "mikrotik", "type": "router", "vendor": ["MikroTik"], "ports": [8291, 8728], "hostname": ["mikrotik", "routeros", "^hap", "^rb\\d"], "weight": 2},
     {"id": "isp-ont-zte", "type": "router", "vendor": ["ZTE"], "hostname": ["^f6\\d\\d", "zxhn"], "weight": 1},
@@ -12,11 +12,11 @@
     {"id": "iphone", "type": "phone", "ports": [62078], "hostname": ["iphone"], "weight": 2},
     {"id": "ipad", "type": "tablet", "hostname": ["ipad"], "weight": 3},
     {"id": "apple", "type": "phone", "vendor": ["Apple"], "weight": 1},
-    {"id": "android-phones", "type": "phone", "vendor": ["Xiaomi", "OPPO", "vivo", "realme", "OnePlus", "Honor", "Infinix", "TECNO", "Transsion", "Motorola", "Nokia"], "hostname": ["android", "galaxy", "redmi", "^poco", "^oppo", "^vivo", "realme", "infinix", "tecno", "^pixel", "^sm-[a-z]\\d", "huawei-", "honor", "^m20\\d\\d", "^cph\\d", "^rmx\\d", "^v2\\d\\d\\d"], "weight": 1},
+    {"id": "android-phones", "type": "phone", "vendor": ["Xiaomi", "OPPO", "vivo", "realme", "OnePlus", "Honor", "Infinix", "TECNO", "Transsion", "Motorola", "Nokia"], "hostname": ["android", "galaxy", "redmi", "^poco", "^oppo", "^vivo", "realme", "infinix", "tecno", "^pixel", "^sm-[a-z]\\d", "huawei-", "honor", "^m20\\d\\d", "^cph\\d", "^rmx\\d", "^v2\\d\\d\\d"], "dhcp_class": ["^android-dhcp-"], "weight": 1},
     {"id": "samsung", "type": "phone", "vendor": ["Samsung"], "weight": 1},
     {"id": "tablets", "type": "tablet", "hostname": ["tab[-_ ]?s\\d", "galaxy-tab", "mipad", "matepad", "-tab-", "^tab"], "weight": 2},
 
-    {"id": "computers-hostname", "type": "computer", "ports": [445, 22], "hostname": ["macbook", "imac", "mac-?mini", "^desktop-", "^laptop-", "thinkpad", "^pc-", "-pc$", "ubuntu", "fedora", "arch", "workstation", "^win-"], "weight": 1},
+    {"id": "computers-hostname", "type": "computer", "ports": [445, 22], "hostname": ["macbook", "imac", "mac-?mini", "^desktop-", "^laptop-", "thinkpad", "^pc-", "-pc$", "ubuntu", "fedora", "arch", "workstation", "^win-"], "dhcp_class": ["^MSFT \\d"], "weight": 1},
     {"id": "computer-vendors", "type": "computer", "vendor": ["Intel", "AzureWave", "Lite-On", "Foxconn", "Realtek", "Dell", "Lenovo", "ASUS", "HP", "Acer", "Microsoft", "Murata", "VMware", "VirtualBox"], "weight": 1},
     {"id": "raspberry-pi", "type": "computer", "vendor": ["Raspberry Pi"], "hostname": ["raspberry", "^pi$", "^rpi"], "weight": 2},
 

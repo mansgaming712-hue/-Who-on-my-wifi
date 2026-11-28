@@ -55,8 +55,11 @@ no bugs. Last full review: 2026-11-28.
 
 **Untrusted input from the network**
 
-- Device names, UPnP fields, router lease names and error messages have control characters, terminal escape codes
-  and bidi overrides removed, and are length-limited, before they're stored or printed.
+- Device names, UPnP fields, router lease names and vendor classes, and error messages have control characters,
+  terminal escape codes and bidi overrides removed, and are length-limited, before they're stored or printed.
+- `wifiwho update-oui` downloads only from the fixed IEEE `https` address, refuses a list over 64 MB or with fewer
+  than 1,000 entries, cleans every maker name, and keeps using the built-in list if anything fails.
+  *Test:* `test_detection.py`.
 - The Report Card SVG escapes all text.
 - UPnP descriptions are only fetched over `http` from the same IP that answered, and size-limited.
 - *Tests:* `test_security.py`, `test_accuracy.py`.
@@ -101,6 +104,8 @@ no bugs. Last full review: 2026-11-28.
   with `!=` instead of in constant time; missing clickjacking headers; a damaged state file being overwritten;
   tracebacks on unwritable folders and on consoles that can't show some characters; out-of-range command-line
   values; non-http URLs from environment variables.
+- Fixed in the detection update: `update-oui` printed a traceback when the download was incomplete and its message
+  was English only; maker names from the download weren't cleaned; the download had no size limit.
 - `npm audit` for `promo/`: 0 known vulnerabilities. Manual search of the whole git history for keys, tokens and
   personal email addresses: none found (only placeholder passwords in the MikroTik guide).
 
@@ -165,8 +170,11 @@ Review lengkap terakhir: 2026-11-28.
 
 **Input yang nggak dipercaya dari jaringan**
 
-- Nama perangkat, data UPnP, nama dari lease router dan pesan error dibersihkan dari karakter kontrol, kode escape
-  terminal dan bidi override, dan dibatasi panjangnya, sebelum disimpan atau ditampilkan.
+- Nama perangkat, data UPnP, nama dan vendor class dari lease router, dan pesan error dibersihkan dari karakter
+  kontrol, kode escape terminal dan bidi override, dan dibatasi panjangnya, sebelum disimpan atau ditampilkan.
+- `wifiwho update-oui` cuma download dari alamat `https` IEEE yang tetap, menolak daftar di atas 64 MB atau yang
+  isinya kurang dari 1.000 entri, membersihkan tiap nama merek, dan tetap pakai daftar bawaan kalau ada yang gagal.
+  *Tes:* `test_detection.py`.
 - SVG Rapor WiFi meng-escape semua teks.
 - Deskripsi UPnP cuma diambil lewat `http` dari IP yang sama yang menjawab, dan ukurannya dibatasi.
 
@@ -209,6 +217,8 @@ Review lengkap terakhir: 2026-11-28.
   token dibandingkan pakai `!=` bukan waktu konstan; header anti clickjacking belum ada; file state rusak yang
   tertimpa; traceback di folder yang nggak bisa ditulis dan di konsol yang nggak bisa menampilkan karakter tertentu;
   nilai opsi di luar batas; URL non-http dari environment variable.
+- Diperbaiki di update deteksi: `update-oui` menampilkan traceback kalau download-nya nggak lengkap dan pesannya cuma
+  bahasa Inggris; nama merek dari download belum dibersihkan; download-nya belum dibatasi ukurannya.
 - `npm audit` untuk `promo/`: 0 celah yang diketahui. Pencarian manual di seluruh riwayat git untuk key, token dan
   email pribadi: nggak ada (cuma contoh password di panduan MikroTik).
 

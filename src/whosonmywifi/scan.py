@@ -84,7 +84,12 @@ def merge_router(devices: dict[str, Device], rd: RouterData, network: ipaddress.
         if info.mac:
             dev.add_evidence("mac", info.mac.lower(), "router")
         if info.hostname:
-            dev.add_evidence("name", info.hostname, "router", "DHCP")
+            dev.add_evidence(
+                "name", info.hostname, "router", "lease comment" if info.name_from == "comment" else "DHCP host-name"
+            )
+        if info.vendor_class:
+            dev.vendor_class = safe_text(info.vendor_class, 80)
+            dev.add_evidence("vendor_class", dev.vendor_class, "router", "DHCP class-id (option 60)")
         if info.hostname and not dev.hostname:
             dev.hostname, dev.name_source = safe_text(info.hostname, 80), "router"
         for attr in ("rx_bps", "tx_bps", "rx_bytes", "tx_bytes"):

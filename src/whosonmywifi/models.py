@@ -28,6 +28,7 @@ class Device:
     type_confidence: str = ""  # "high" | "medium" | "low" | "" (unknown): how sure the type guess is
     name_source: str = ""  # where the hostname came from: mdns | netbios | upnp | dns | router
     model: str = ""  # manufacturer + model the device reports about itself over UPnP, if any
+    vendor_class: str = ""  # DHCP option 60 the device sent to the router ("android-dhcp-14", "MSFT 5.0"), if known
     ai_guess: str = ""
     label: str = ""  # user-given name from the "known devices" list
     is_self: bool = False

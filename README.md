@@ -99,7 +99,7 @@ Everything it shows comes from a source you can check yourself.
 - **Device list:** ping sweep plus the OS's ARP table. On Linux, cached entries for devices that already left are re-checked and dropped. A device that's asleep may be missing until it wakes up.
 - **Name:** the device itself (mDNS, NetBIOS, UPnP), then local DNS, then your MikroTik's DHCP leases. The source is shown. Blank when nothing answers.
 - **Vendor:** first half of the MAC, from the IEEE list. Blank for private random MACs, which the phone makes up itself.
-- **Type:** points from the [fingerprint rules](src/whosonmywifi/data/fingerprints.json) for the name, open ports and vendor. Several hints that agree make it *sure*, one name or port hint *likely*, vendor only or a close call *a guess*. Otherwise "Unknown".
+- **Type:** points from the [fingerprint rules](src/whosonmywifi/data/fingerprints.json) for the name, open ports, vendor and, with a MikroTik router, the DHCP vendor class the device sent (option 60, e.g. `android-dhcp-14` or `MSFT 5.0`). Several hints that agree make it *sure*, one name or port hint *likely*, vendor only or a close call *a guess*. Otherwise "Unknown".
 - **Traffic:** your MikroTik router, measured over a few seconds. Without one it says "Unavailable" and never estimates.
 
 **Check it yourself.** `wifiwho scan --evidence` lists, for every device, each fact (IP, MAC, maker, name, type, ports, traffic), the source it came from and when. `wifiwho scan --json` has the same under `evidence`, and the dashboard shows it under "Evidence" when you tap a device. Compare the IPs and MACs with your router's DHCP list or with `arp -a`. A full checklist for your own network is in [docs/TESTING.md](docs/TESTING.md).
@@ -111,6 +111,8 @@ What it can't see, so you know where it may be wrong:
 - **Stale ARP entries:** the OS keeps a device's address for a while after it leaves. On Linux those entries are re-checked and dropped. On macOS and Windows a device that just left can still be listed for a few minutes.
 - **Sleeping devices:** a phone with the screen off may be missing until it wakes up. Scan again, or connect your router for its DHCP list.
 - **Other networks:** it only sees the network this computer is on. Devices on a guest network or another VLAN aren't visible.
+- **IPv6-only networks:** it needs an IPv4 address on this computer. On an IPv6-only network it says it can't find the network.
+- **DHCP fingerprints:** only the vendor class (option 60) is read, from MikroTik leases. iPhones, Macs and most smart-home gear send none. The full option 55 list isn't available through the router API, so it isn't used.
 
 ## Always-on monitoring (office and up)
 

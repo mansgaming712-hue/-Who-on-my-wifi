@@ -1,4 +1,4 @@
-"""Guess what a device is from vendor + hostname + open ports.
+"""Guess what a device is from vendor + hostname + DHCP vendor class + open ports.
 
 Rules live in ``data/fingerprints.json`` (community-editable). You can add
 your own on top in ``<config dir>/fingerprints.json`` with the same format.
@@ -48,7 +48,7 @@ ICONS = {
     "unknown": "❓",
 }
 
-W_HOSTNAME, W_PORT, W_VENDOR = 3, 2, 1
+W_HOSTNAME, W_DHCP, W_PORT, W_VENDOR = 3, 3, 2, 1
 
 
 def _load(raw: str) -> list[dict]:
@@ -59,6 +59,7 @@ def _load(raw: str) -> list[dict]:
             continue
         r = dict(r)
         r["_hostname_re"] = [re.compile(p, re.I) for p in r.get("hostname", [])]
+        r["_dhcp_re"] = [re.compile(p, re.I) for p in r.get("dhcp_class", [])]
         rules.append(r)
     return rules
 
@@ -93,6 +94,14 @@ def _score(device: Device, rules: list[dict] | None = None) -> dict[str, tuple[i
                     why.append(f"hostname~{rx.pattern}")
                     kinds.add("name")
                     break
+        if device.vendor_class:
+            # DHCP option 60 is written by the device's own operating system, so it says what software it runs.
+            for rx in r["_dhcp_re"]:
+                if rx.search(device.vendor_class):
+                    pts += W_DHCP * w
+                    why.append(f"dhcp class~{rx.pattern}")
+                    kinds.add("dhcp")
+                    break
         hit_ports = ports.intersection(r.get("ports", []))
         if hit_ports:
             pts += W_PORT * w
@@ -123,7 +132,7 @@ def confidence(kinds: set[str], best: int, runner_up: int) -> str:
         return "low"
     if len(kinds) >= 2:
         return "high"
-    if kinds & {"name", "port"}:
+    if kinds & {"name", "port", "dhcp"}:
         return "medium"
     return "low"
 

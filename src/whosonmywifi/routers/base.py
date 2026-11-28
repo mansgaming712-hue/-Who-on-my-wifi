@@ -9,6 +9,8 @@ from typing import Callable
 class HostInfo:
     mac: str = ""
     hostname: str = ""
+    name_from: str = ""  # "dhcp" (the device sent it) or "comment" (someone typed it on the router)
+    vendor_class: str = ""  # DHCP option 60 the device sent, e.g. "android-dhcp-14" or "MSFT 5.0"
     rx_bps: float | None = None  # router -> device (download)
     tx_bps: float | None = None  # device -> router (upload)
     rx_bytes: int | None = None

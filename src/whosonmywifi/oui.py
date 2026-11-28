@@ -12,6 +12,7 @@ from functools import lru_cache
 from importlib import resources
 from pathlib import Path
 
+from .models import safe_text
 from .store import config_dir
 
 _MAC_RE = re.compile(r"^([0-9a-f]{1,2}[:\-]){5}[0-9a-f]{1,2}$|^[0-9a-f]{12}$|^([0-9a-f]{4}\.){2}[0-9a-f]{4}$")
@@ -188,6 +189,9 @@ def lookup_vendor(mac: str) -> str:
     return short_vendor(raw_vendor(mac))
 
 
+MAX_OUI_DOWNLOAD = 64 * 1024 * 1024
+
+
 def update_oui(url: str = IEEE_OUI_CSV_URL, timeout: float = 60.0) -> int:
     """Download the latest IEEE OUI CSV into the user config dir. Returns entry count."""
     import csv
@@ -196,11 +200,16 @@ def update_oui(url: str = IEEE_OUI_CSV_URL, timeout: float = 60.0) -> int:
 
     req = urllib.request.Request(url, headers={"User-Agent": "whos-on-my-wifi"})  # noqa: S310 (fixed https URL)
     with urllib.request.urlopen(req, timeout=timeout) as resp:  # noqa: S310 (fixed https URL)
-        text = resp.read().decode("utf-8", errors="replace")
+        raw = resp.read(MAX_OUI_DOWNLOAD + 1)
+    if len(raw) > MAX_OUI_DOWNLOAD:  # the real list is a few MB; anything this big isn't it
+        raise RuntimeError("downloaded OUI list is too large")
+    text = raw.decode("utf-8", errors="replace")
     rows: dict[str, str] = {}
     for row in csv.reader(io.StringIO(text)):
         if len(row) >= 3 and re.fullmatch(r"[0-9A-Fa-f]{6}", row[1].strip()):
-            rows[row[1].strip().upper()] = row[2].strip()
+            name = safe_text(row[2], 120).replace("\t", " ")
+            if name:
+                rows[row[1].strip().upper()] = name
     if len(rows) < 1000:
         raise RuntimeError("downloaded OUI list looks incomplete")
     path = _user_oui_path()

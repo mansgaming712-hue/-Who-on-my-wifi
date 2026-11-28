@@ -31,6 +31,9 @@ _DEMO = [
     ("192.168.88.77", "0c:fe:45:77:77:77", "PS5-Kamar", [], "", 12.2, 0.8),
 ]
 
+# DHCP option 60, as a MikroTik lease would show it. Apple devices and most IoT gear send none.
+_DEMO_VENDOR_CLASS = {"192.168.88.10": "MSFT 5.0", "192.168.88.21": "android-dhcp-14", "192.168.88.23": "android-dhcp-15"}
+
 
 def _pick(label, lang: str) -> str:
     if isinstance(label, tuple):
@@ -50,6 +53,8 @@ def _demo_evidence(d: Device, at: float) -> None:
         d.add_evidence("vendor", d.vendor, "oui", "demo", at)
     if d.hostname:
         d.add_evidence("name", d.hostname, d.name_source or "mdns", "demo", at)
+    if d.vendor_class:
+        d.add_evidence("vendor_class", d.vendor_class, "router", "demo", at)
     if d.open_ports:
         d.add_evidence("ports", d.open_ports, "tcp", "demo", at)
     if d.device_type != "unknown":
@@ -70,6 +75,7 @@ def demo_result(lang: str = "en", seed: int | None = None, with_bandwidth: bool 
         d = Device(ip=ip, mac=mac, hostname=host, open_ports=list(ports), label=_pick(label, lang), sources=["demo"])
         d.vendor = lookup_vendor(mac)
         d.randomized_mac = is_randomized(mac)
+        d.vendor_class = _DEMO_VENDOR_CLASS.get(ip, "")
         d.is_gateway = ip.endswith(".1")
         d.is_self = ip.endswith(".10")
         d.device_type, d.type_reason, d.type_confidence = guess(d)

@@ -84,8 +84,15 @@ class FakeRouterOS(threading.Thread):
                 elif cmd == "/ip/dhcp-server/lease/print":
                     self.send(
                         conn,
-                        ["!re", "=address=192.168.88.21", "=mac-address=9C:2E:A1:5A:6B:21", "=host-name=Redmi-Note-13"],
+                        [
+                            "!re",
+                            "=address=192.168.88.21",
+                            "=mac-address=9C:2E:A1:5A:6B:21",
+                            "=host-name=Redmi-Note-13",
+                            "=class-id=android-dhcp-14",
+                        ],
                         ["!re", "=address=192.168.88.99", "=mac-address=24:62:AB:EE:40:40", "=host-name=esp-lampu"],
+                        ["!re", "=address=192.168.88.60", "=mac-address=64:EB:8C:60:60:60", "=comment=Printer lantai 2"],
                         ["!done"],
                     )
                 elif cmd == "/ip/arp/print":
@@ -110,6 +117,11 @@ def test_mikrotik_collect_against_fake_router():
     assert data.hosts["192.168.88.21"].hostname == "Redmi-Note-13"
     assert data.hosts["192.168.88.21"].mac == "9c:2e:a1:5a:6b:21"
     assert data.hosts["192.168.88.21"].rx_bps == 900000
+    assert data.hosts["192.168.88.21"].vendor_class == "android-dhcp-14"
+    assert data.hosts["192.168.88.21"].name_from == "dhcp"
+    assert data.hosts["192.168.88.99"].vendor_class == ""
+    # A comment is a name someone typed on the router, not one the device sent: kept apart.
+    assert (data.hosts["192.168.88.60"].hostname, data.hosts["192.168.88.60"].name_from) == ("Printer lantai 2", "comment")
     assert data.hosts["192.168.88.50"].mac == "64:eb:8c:50:50:50"
     # read-only: every command the plugin sent is a login or a print
     assert all(c == "/login" or c.endswith("/print") for c in fake.commands), fake.commands

@@ -38,7 +38,7 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install -e ".[dev]" "pytest-cov>=5"
-      - run: pytest -q --cov=whosonmywifi --cov-report=term-missing:skip-covered
+      - run: pytest -q --cov=whosonmywifi --cov-report=term-missing:skip-covered --cov-fail-under=78
 
   audit:
     name: dependency audit

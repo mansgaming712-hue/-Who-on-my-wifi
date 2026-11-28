@@ -63,4 +63,4 @@ def test_fingerprint_db_is_valid():
     assert len(ids) == len(set(ids)), "rule ids must be unique"
     for r in data["rules"]:
         assert r["type"] in DEVICE_TYPES, r["id"]
-        assert set(r) <= {"id", "type", "vendor", "ports", "hostname", "weight", "note"}, r["id"]
+        assert set(r) <= {"id", "type", "vendor", "ports", "hostname", "dhcp_class", "weight", "note"}, r["id"]
