@@ -1,0 +1,45 @@
+name: 🐛 Bug report / Laporan bug
+description: Something doesn't work. / Ada yang nggak jalan.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks! English or Bahasa Indonesia is fine.
+        **Please don't paste MAC addresses, public IPs, passwords or API keys.** Replace them with `xx`.
+        / Jangan tempel alamat MAC, IP publik, password atau API key ya. Ganti pakai `xx`.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened? / Apa yang terjadi?
+      description: What did you run, what did you expect, what did you get?
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: Output or error / Output atau error
+      render: text
+  - type: input
+    id: version
+    attributes:
+      label: Version / Versi
+      description: "`wifiwho --version`"
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: OS
+      options: [Windows, macOS, Linux, Other]
+    validations:
+      required: true
+  - type: input
+    id: python
+    attributes:
+      label: Python version / Versi Python
+      description: "`python --version`"
+  - type: input
+    id: router
+    attributes:
+      label: Router (brand/model, if relevant) / Router (kalau relevan)

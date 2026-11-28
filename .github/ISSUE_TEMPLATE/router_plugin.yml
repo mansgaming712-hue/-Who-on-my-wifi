@@ -1,0 +1,28 @@
+name: 🔌 Router plugin / Plugin router
+description: Ask for, or offer to build, support for a router brand. / Minta atau tawarin plugin router.
+labels: [router-plugin]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Plugins are **read-only**: names, ARP and traffic counters only. See docs/ROUTER_PLUGINS.md.
+        / Plugin wajib read-only. Lihat docs/ROUTER_PLUGINS.md.
+  - type: input
+    id: router
+    attributes:
+      label: Router brand, model and firmware / Merek, model, firmware
+      placeholder: ZTE F670L (IndiHome), firmware V9.0
+    validations:
+      required: true
+  - type: textarea
+    id: api
+    attributes:
+      label: How can it be read? / Datanya bisa dibaca lewat apa?
+      description: API, SNMP, web status page, SSH command... Links to docs help a lot.
+  - type: checkboxes
+    id: help
+    attributes:
+      label: Help / Bantuan
+      options:
+        - label: I own this router and can test a plugin / Aku punya router ini dan bisa bantu tes
+        - label: I want to build the plugin / Aku mau bikin pluginnya

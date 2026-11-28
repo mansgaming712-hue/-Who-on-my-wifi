@@ -1,0 +1,21 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+.DS_Store
+Thumbs.db
+*.svg.tmp
+card.svg
+wifi-report-card*.svg
+
+# promo video
+promo/node_modules/
+promo/out/
+promo/.remotion/

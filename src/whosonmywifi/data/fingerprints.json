@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "about": "Community device fingerprints. Each rule adds points to a device type when it matches: hostname regex = 3 x weight, open port = 2 x weight, vendor substring = 1 x weight. Highest total wins. Add yours with a PR, see CONTRIBUTING.md.",
+  "rules": [
+    {"id": "mikrotik", "type": "router", "vendor": ["MikroTik"], "ports": [8291, 8728], "hostname": ["mikrotik", "routeros", "^hap", "^rb\\d"], "weight": 2},
+    {"id": "isp-ont-zte", "type": "router", "vendor": ["ZTE"], "hostname": ["^f6\\d\\d", "zxhn"], "weight": 1},
+    {"id": "isp-ont-fiberhome", "type": "router", "vendor": ["FiberHome"], "hostname": ["^hg6\\d\\d\\d", "^an55"], "weight": 1},
+    {"id": "isp-ont-huawei", "type": "router", "hostname": ["^hg8\\d\\d\\d", "^eg8\\d\\d\\d", "echolife"], "weight": 2},
+    {"id": "home-routers", "type": "router", "vendor": ["TP-Link", "Tenda", "Mercusys", "D-Link", "Netgear", "TOTOLINK", "Linksys", "Zyxel"], "hostname": ["router", "gateway", "archer", "deco", "^tl-", "tenda", "mercusys"], "weight": 1},
+    {"id": "access-points", "type": "ap", "vendor": ["Ubiquiti", "Ruijie", "Cisco"], "hostname": ["^uap", "unifi", "^ap[-_]", "mesh", "deco", "eap\\d"], "weight": 1},
+
+    {"id": "iphone", "type": "phone", "ports": [62078], "hostname": ["iphone"], "weight": 2},
+    {"id": "ipad", "type": "tablet", "hostname": ["ipad"], "weight": 3},
+    {"id": "apple", "type": "phone", "vendor": ["Apple"], "weight": 1},
+    {"id": "android-phones", "type": "phone", "vendor": ["Xiaomi", "OPPO", "vivo", "realme", "OnePlus", "Honor", "Infinix", "TECNO", "Transsion", "Motorola", "Nokia"], "hostname": ["android", "galaxy", "redmi", "^poco", "^oppo", "^vivo", "realme", "infinix", "tecno", "^pixel", "^sm-[a-z]\\d", "huawei-", "honor", "^m20\\d\\d", "^cph\\d", "^rmx\\d", "^v2\\d\\d\\d"], "weight": 1},
+    {"id": "samsung", "type": "phone", "vendor": ["Samsung"], "weight": 1},
+    {"id": "tablets", "type": "tablet", "hostname": ["tab[-_ ]?s\\d", "galaxy-tab", "mipad", "matepad", "-tab-", "^tab"], "weight": 2},
+
+    {"id": "computers-hostname", "type": "computer", "ports": [445, 22], "hostname": ["macbook", "imac", "mac-?mini", "^desktop-", "^laptop-", "thinkpad", "^pc-", "-pc$", "ubuntu", "fedora", "arch", "workstation", "^win-"], "weight": 1},
+    {"id": "computer-vendors", "type": "computer", "vendor": ["Intel", "AzureWave", "Lite-On", "Foxconn", "Realtek", "Dell", "Lenovo", "ASUS", "HP", "Acer", "Microsoft", "Murata", "VMware", "VirtualBox"], "weight": 1},
+    {"id": "raspberry-pi", "type": "computer", "vendor": ["Raspberry Pi"], "hostname": ["raspberry", "^pi$", "^rpi"], "weight": 2},
+
+    {"id": "smart-tv", "type": "tv", "vendor": ["LG", "TCL", "Hisense", "Sharp", "Panasonic", "Sony"], "hostname": ["tv", "bravia", "webos", "tizen", "androidtv", "smart-?tv", "^lg-", "coocaa", "polytron"], "weight": 1},
+    {"id": "samsung-tv", "type": "tv", "vendor": ["Samsung"], "ports": [8001, 8002], "hostname": ["samsung.*tv", "^\\[tv\\]", "tizen"], "weight": 2},
+    {"id": "streaming-sticks", "type": "media", "vendor": ["Google", "Roku"], "ports": [8008, 8009], "hostname": ["chromecast", "mibox", "mi-box", "firetv", "fire-tv", "roku", "apple-?tv", "shield", "indihome-?stb", "^stb"], "weight": 2},
+    {"id": "airplay", "type": "media", "ports": [7000], "hostname": ["apple-?tv"], "weight": 1},
+
+    {"id": "smart-speakers", "type": "speaker", "vendor": ["Amazon", "Sonos"], "hostname": ["echo", "alexa", "homepod", "nest-?(mini|audio|hub)", "google-?home", "sonos"], "weight": 2},
+
+    {"id": "esp-iot", "type": "iot", "vendor": ["Espressif", "Tuya"], "ports": [1883], "hostname": ["^esp[-_]?", "tasmota", "shelly", "sonoff", "tuya", "smart-?plug", "smartlife", "^wled", "yeelink", "^mijia"], "weight": 2},
+
+    {"id": "cameras", "type": "camera", "vendor": ["Hikvision", "Dahua", "EZVIZ"], "ports": [554], "hostname": ["cam", "ipc", "dvr", "nvr", "ezviz", "imou", "hikvision", "dahua", "yi-?home", "c200", "tapo"], "weight": 2},
+
+    {"id": "printers", "type": "printer", "vendor": ["Epson", "Canon", "Brother"], "ports": [9100, 631], "hostname": ["printer", "^epson", "^brn", "^canon", "^hp[0-9a-f]{6}", "laserjet", "deskjet", "officejet"], "weight": 2},
+
+    {"id": "consoles", "type": "console", "vendor": ["Sony PlayStation", "Nintendo"], "hostname": ["^ps[345]", "playstation", "xbox", "nintendo", "switch"], "weight": 3},
+
+    {"id": "nas", "type": "nas", "vendor": ["Synology", "QNAP"], "ports": [5000, 548], "hostname": ["nas", "diskstation", "synology", "qnap", "truenas", "unraid", "casaos"], "weight": 2}
+  ]
+}

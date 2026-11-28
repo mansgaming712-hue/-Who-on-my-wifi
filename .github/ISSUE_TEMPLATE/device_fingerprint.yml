@@ -1,0 +1,32 @@
+name: 📱 Device not recognized / Perangkat nggak kebaca
+description: A device shows up as unknown or the wrong type. / Perangkat kebaca unknown atau salah jenis.
+labels: [fingerprint, good first issue]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Want to fix it yourself? It's one line of JSON, see "Add a device fingerprint" in CONTRIBUTING.md.
+        / Mau benerin sendiri? Cukup satu baris JSON, lihat CONTRIBUTING.md.
+        **No MAC addresses or full IPs please.** / Jangan tulis alamat MAC atau IP lengkap.
+  - type: input
+    id: device
+    attributes:
+      label: What is the device really? / Sebenarnya perangkat apa?
+      placeholder: Xiaomi Mi TV Stick
+    validations:
+      required: true
+  - type: input
+    id: shown
+    attributes:
+      label: What does Who's On My WiFi show? / Yang ditampilkan apa?
+      placeholder: "Type: unknown, Vendor: Xiaomi"
+    validations:
+      required: true
+  - type: input
+    id: hostname
+    attributes:
+      label: Hostname (from `wifiwho scan --json`), if any / Hostname kalau ada
+  - type: input
+    id: ports
+    attributes:
+      label: Open ports (from `--json`) / Port terbuka

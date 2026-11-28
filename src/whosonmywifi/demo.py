@@ -1,0 +1,73 @@
+"""Fake devices for demos, screenshots, the promo video and tests.
+
+Every MAC here uses a locally administered or documentation-style prefix
+except where a real vendor prefix is needed to show vendor detection.
+No real network data.
+"""
+
+from __future__ import annotations
+
+import random
+import time
+
+from .classify import classify
+from .models import Device, ScanResult
+from .oui import is_randomized, lookup_vendor
+
+_DEMO = [
+    # ip, mac, hostname, ports, label, rx_mbps, tx_mbps
+    ("192.168.88.1", "48:8f:5a:11:22:01", "MikroTik-hAP", [53, 80, 8291, 8728], "", 0.0, 0.0),
+    ("192.168.88.10", "f0:2f:74:aa:bb:10", "DESKTOP-ARSYA", [445], ("Arsya's laptop", "Laptop Arsya"), 2.1, 0.4),
+    ("192.168.88.11", "8c:85:90:33:44:11", "Ayu-MacBook-Air", [22, 7000], "", 4.8, 0.9),
+    ("192.168.88.21", "9c:2e:a1:5a:6b:21", "Redmi-Note-13", [], ("Mom's phone", "HP Mama"), 1.2, 0.2),
+    ("192.168.88.22", "3a:91:c4:7d:e2:22", "iPhone", [62078], "", 6.4, 1.1),
+    ("192.168.88.23", "34:be:00:12:34:23", "galaxy-a55", [], ("Little bro's phone", "HP Adik"), 0.8, 0.1),
+    ("192.168.88.30", "c8:08:e9:10:20:30", "LG-webOS-TV", [3000, 8080], ("Living room TV", "TV Ruang Tamu"), 18.5, 0.6),
+    ("192.168.88.31", "f4:f5:d8:66:77:31", "Chromecast", [8008, 8009], "", 0.0, 0.0),
+    ("192.168.88.40", "24:62:ab:ee:40:40", "ESP-Lampu-Teras", [80, 1883], ("Porch light", "Lampu Teras"), 0.0, 0.0),
+    ("192.168.88.41", "bc:ad:28:88:99:41", "IPC-Halaman", [554, 80], ("Front camera", "CCTV Depan"), 0.9, 2.7),
+    ("192.168.88.50", "64:eb:8c:50:50:50", "EPSON-L3250", [631, 9100], "", 0.0, 0.0),
+    ("192.168.88.66", "de:ad:be:ef:66:66", "", [], "", 27.3, 3.9),
+    ("192.168.88.77", "0c:fe:45:77:77:77", "PS5-Kamar", [], "", 12.2, 0.8),
+]
+
+
+def _pick(label, lang: str) -> str:
+    if isinstance(label, tuple):
+        return label[1] if lang == "id" else label[0]
+    return label
+
+
+def demo_result(lang: str = "en", seed: int | None = None, with_bandwidth: bool = True) -> ScanResult:
+    rnd = random.Random(seed)
+    now = time.time()
+    devices = []
+    for ip, mac, host, ports, label, rx, tx in _DEMO:
+        d = Device(ip=ip, mac=mac, hostname=host, open_ports=list(ports), label=_pick(label, lang), sources=["demo"])
+        d.vendor = lookup_vendor(mac)
+        d.randomized_mac = is_randomized(mac)
+        d.is_gateway = ip.endswith(".1")
+        d.is_self = ip.endswith(".10")
+        d.device_type, d.type_reason = classify(d)
+        d.first_seen = now - rnd.randint(3600, 86400 * 30)
+        d.last_seen = now
+        if ip.endswith(".66"):
+            d.is_new = True
+            d.first_seen = now - 90
+        if with_bandwidth:
+            jitter = 0.7 + rnd.random() * 0.6
+            d.rx_bps = rx * 1_000_000 * jitter
+            d.tx_bps = tx * 1_000_000 * jitter
+        devices.append(d)
+    return ScanResult(
+        network="192.168.88.0/24",
+        interface_ip="192.168.88.10",
+        gateway="192.168.88.1",
+        devices=devices,
+        started_at=now,
+        duration=4.2,
+        lang=lang,
+        bandwidth_source="demo" if with_bandwidth else "",
+        bandwidth_seconds=3 if with_bandwidth else 0,
+        demo=True,
+    )
