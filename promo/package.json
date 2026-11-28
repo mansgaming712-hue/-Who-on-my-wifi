@@ -1,0 +1,22 @@
+{
+  "name": "whos-on-my-wifi-promo",
+  "private": true,
+  "description": "Promo video for Who's On My WiFi, made with Remotion. Fake demo devices only.",
+  "scripts": {
+    "studio": "remotion studio src/index.ts",
+    "render:en": "remotion render src/index.ts Promo out/promo-en.mp4 --props='{\"lang\":\"en\"}'",
+    "render:id": "remotion render src/index.ts Promo out/promo-id.mp4 --props='{\"lang\":\"id\"}'",
+    "render:readme": "remotion render src/index.ts ReadmeDemo out/readme-demo.mp4 --props='{\"lang\":\"en\"}'",
+    "gif": "ffmpeg -y -i out/readme-demo.mp4 -vf \"fps=12,scale=800:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=96:stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=5:diff_mode=rectangle\" ../docs/img/demo.gif"
+  },
+  "dependencies": {
+    "@remotion/cli": "4.0.547",
+    "react": "19.1.0",
+    "react-dom": "19.1.0",
+    "remotion": "4.0.547"
+  },
+  "devDependencies": {
+    "@types/react": "19.1.8",
+    "typescript": "5.8.3"
+  }
+}
