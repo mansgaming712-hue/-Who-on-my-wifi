@@ -120,6 +120,14 @@ cuma menunjukkan yang diukur; yang nggak diukur ditandai nggak tersedia.
   Lompatan yang nggak menjawab ditampilkan nggak menjawab, nggak ditebak. Lalu router dan modem/ONT dimintai halaman
   web-nya sekali, tanpa login, untuk tahu merek, model dan firmware-nya kalau perangkatnya menampilkan itu (lihat di
   bawah). Perangkat nyambung ke access point mana belum ditampilkan; itu butuh SNMP/LLDP (direncanakan).
+- **Ping live** (di Jalur): tekan **Mulai ping live** untuk mengukur, kira-kira sedetik sekali, berapa lama komputer
+  ini butuh buat nyampe ke Cloudflare, Google dan Microsoft, plus Quad9, OpenDNS, Amazon Web Services, Akamai dan
+  GitHub di *Tampilkan layanan lain*. Tiap layanan menampilkan nilai sekarang, min / rata-rata / maks, jitter,
+  percobaan yang hilang dan 60 percobaan terakhir sebagai grafik kecil. Yang diukur itu waktu membuka koneksi TCP ke
+  port 443 (langsung ditutup, tanpa kirim data), bukan ping ICMP, jadi nggak butuh hak admin dan tetap jalan kalau
+  ICMP diblok. Cuma daftar tetap itu yang dihubungi, dan berhenti sendiri kalau kamu pindah tab. Layanan yang nggak
+  menjawab tampil nggak tersedia. Layanannya ditampilkan pakai nama dan lencana netral, bukan logonya: logo merek
+  butuh izin dari perusahaannya.
 - **Lokasi:** satu baris per kantor atau cabang yang lapor ke server pusat (lihat *Banyak lokasi*): masih lapor atau
   nggak, jumlah perangkat di scan terakhirnya, uptime dan ping router, perangkat baru. Buka satu lokasi untuk lihat
   riwayatnya.

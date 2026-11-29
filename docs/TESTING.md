@@ -30,6 +30,9 @@ For every device it prints the IP, the MAC and where each fact came from. Then c
 - [ ] It works on a phone-sized window and in both languages (`--lang id`), in light and dark themes.
 - [ ] **Path:** press Trace the path. Hop 1 is your router's address. Compare with `traceroute -n example.com`
       (`tracert -d example.com` on Windows). A hop that shows `*` there shows "No answer" here.
+- [ ] **Live ping:** in Path, press Start live ping. The numbers for Cloudflare and Google should be in the same range
+      as `ping one.one.one.one` and `ping dns.google` (TCP connect is usually a little slower than ICMP). Pull the
+      network cable or turn off WiFi: the tries show as lost, then unavailable. Leave the tab: it stops.
 - [ ] **History:** after `wifiwho monitor` has run for a while, the History view shows the same scan count as
       `wifiwho history`.
 - [ ] **Rooms:** `wifiwho web --preset kos`, open a device, set a room. It shows in Rooms and in `wifiwho rooms`, and
@@ -136,6 +139,9 @@ Untuk tiap perangkat ditampilkan IP, MAC dan asal tiap data. Lalu cocokkan:
 - [ ] **Jalur:** tekan Lacak jalurnya. Lompatan 1 adalah alamat router kamu. Bandingkan dengan
       `traceroute -n example.com` (`tracert -d example.com` di Windows). Lompatan yang di sana `*` di sini tampil
       "nggak menjawab".
+- [ ] **Ping live:** di Jalur, tekan Mulai ping live. Angka Cloudflare dan Google mestinya sekisaran
+      `ping one.one.one.one` dan `ping dns.google` (koneksi TCP biasanya sedikit lebih lambat dari ICMP). Cabut kabel
+      atau matikan WiFi: percobaannya tampil hilang, lalu nggak tersedia. Pindah tab: ping berhenti.
 - [ ] **Riwayat:** setelah `wifiwho monitor` jalan beberapa lama, tampilan Riwayat menunjukkan jumlah scan yang sama
       dengan `wifiwho history`.
 - [ ] **Kamar:** `wifiwho web --preset kos`, buka satu perangkat, isi kamarnya. Muncul di Kamar dan di

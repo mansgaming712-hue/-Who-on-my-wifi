@@ -121,6 +121,13 @@ anything that wasn't is marked as unavailable.
   that doesn't answer is shown as no answer, not guessed. Then the router and the modem/ONT are asked once for their
   web page, without signing in, to tell their brand, model and firmware where the box shows them (see below). Which
   access point each device uses isn't shown yet; that needs SNMP/LLDP (planned).
+- **Live ping** (in Path): press **Start live ping** to measure, about once a second, how long this computer takes
+  to reach Cloudflare, Google and Microsoft, plus Quad9, OpenDNS, Amazon Web Services, Akamai and GitHub behind
+  *Show more*. Each service shows now, min / avg / max, jitter, lost tries and the last 60 tries as a small chart.
+  It's the time to open a TCP connection to port 443 (closed straight away, no data sent), not ICMP ping, so it
+  needs no admin rights and works where ICMP is blocked. Only that fixed list is contacted, and it stops when you
+  leave the tab. A service that doesn't answer shows as unavailable. The services are shown by name with a neutral
+  badge, not their logos: using a brand's logo needs that company's permission.
 - **Sites:** one row per office or branch that reports to a central server (see *Several sites*): whether it's still
   reporting, devices at its last scan, router uptime and ping, new devices. Open a site to see its history.
 - **History:** devices online and router ping over 24 hours or 7 days, with uptime per device, from the scans that

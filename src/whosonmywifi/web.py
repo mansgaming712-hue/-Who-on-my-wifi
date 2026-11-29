@@ -24,6 +24,7 @@ from .classify import ICONS
 from .i18n import STRINGS, T
 from .models import Device, ScanResult, safe_text
 from .oui import normalize_mac
+from .pingwatch import PingWatch
 from .report import report_svg
 from .store import Store
 
@@ -51,6 +52,7 @@ class Dashboard:
         identify_fn: Callable[[str, Device | None], dict] | None = None,
         preset: str = "home",
         extra_rooms: tuple[str, ...] = (),
+        ping: PingWatch | None = None,
     ):
         self.scan_fn = scan_fn
         self.store = store
@@ -78,6 +80,8 @@ class Dashboard:
         self.tracing = False
         self._last_trace = 0.0
         self.preset = preset if preset in PRESETS else "home"
+        # Live ping in the Path view: a fixed list of services, one round per call to /api/ping, at most once a second.
+        self.ping = ping
         self.extra_rooms = extra_rooms
         # Set by lan_server(): the LAN address the dashboard answers on, and HTTPS on (cookies get "Secure").
         self.hosts: tuple[str, ...] = ALLOWED_HOSTS
@@ -169,6 +173,8 @@ class Dashboard:
             "path": self.path,
             "tracing": self.tracing,
             "can_trace": self.path_fn is not None,
+            "can_ping": self.ping is not None,
+            "ping_more": sum(1 for t in self.ping.targets if t.group == "more") if self.ping else 0,
         }
 
 
@@ -318,7 +324,7 @@ def make_handler(dash: Dashboard):
                     dash.sessions.end(self._sid())
                     audit("logout", s.user, self._client())
                 return self._json({"ok": True}, extra={"Set-Cookie": self._cookie("", 0)})
-            if path in ("/api/scan", "/api/known", "/api/path", "/api/room") and not self._allowed("viewer"):
+            if path in ("/api/scan", "/api/known", "/api/path", "/api/ping", "/api/room") and not self._allowed("viewer"):
                 return self._json({"ok": False, "error": "login"}, 401)
             if path == "/api/scan":
                 dash.trigger()
@@ -330,6 +336,8 @@ def make_handler(dash: Dashboard):
                 if started and dash.users is not None:
                     audit("path_traced", self._who(), self._client())
                 return self._json({"ok": started, "error": "" if started else "busy"}, 200 if started else 429)
+            if path == "/api/ping":
+                return self._ping(body)
             if path == "/api/room":
                 return self._room(body)
             if path == "/api/known":
@@ -357,6 +365,19 @@ def make_handler(dash: Dashboard):
                             d.label = name
                 return self._json({"ok": True})
             self._send(404, b"not found", "text/plain")
+
+        def _ping(self, body: dict):
+            """One round of live ping (if it's due) and the latest numbers. Only the fixed services in pingwatch.TARGETS."""
+            watch = dash.ping
+            if watch is None:
+                return self._json({"ok": False, "error": "not available"}, 404)
+            more = body.get("more", False)
+            if not isinstance(more, bool):
+                return self._json({"ok": False, "error": "bad more"}, 400)
+            if dash.users is not None and watch.idle_for() > 60:
+                audit("ping_started", self._who(), self._client())
+            watch.tick(("main", "more") if more else ("main",))
+            return self._json(dict(watch.snapshot(), ok=True))
 
         def _room(self, body: dict):
             if not self._allowed("admin"):

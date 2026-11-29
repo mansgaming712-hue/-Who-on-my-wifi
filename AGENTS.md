@@ -45,6 +45,7 @@ src/whosonmywifi/
   discover.py     ping + UDP poke sweep, ARP table parsers (Linux/macOS/Windows), reverse DNS, port check
   mdns.py         tiny unicast mDNS PTR lookup (names like "Ayu-MacBook-Air")
   netpath.py      opt-in path to the internet: traceroute/tracepath/tracert parsers, at most 4 hops, hop kinds
+  pingwatch.py    opt-in live ping for the Path view: TCP connect to :443 of a fixed hostname list, 1 round/s max, stats
   ontdetect.py    router/modem/ONT brand, model, firmware from one GET / (no login), UPnP, name, OUI; with confidence
   netbios.py      NetBIOS node-status name lookup (Windows PCs), UDP 137, reply must come from the same IP
   ssdp.py         one UPnP M-SEARCH on the local network; friendly name + model from the device's own description

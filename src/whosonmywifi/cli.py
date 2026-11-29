@@ -383,6 +383,7 @@ def cmd_web(args, t: T) -> int:
         identify_fn=_identify_demo if args.demo else _identify,
         preset=args.preset,
         extra_rooms=_demo_rooms(args),
+        ping=_pingwatch(args),
     )
     try:
         if args.lan:
@@ -410,6 +411,17 @@ def cmd_web(args, t: T) -> int:
     except KeyboardInterrupt:
         pass
     return 0
+
+
+def _pingwatch(args):
+    """Live ping for the Path view: made-up numbers with --demo, otherwise the real thing (runs only when asked)."""
+    if args.demo:
+        from .demo import demo_pingwatch
+
+        return demo_pingwatch()
+    from .pingwatch import PingWatch
+
+    return PingWatch()
 
 
 def _demo_rooms(args) -> tuple[str, ...]:

@@ -228,3 +228,42 @@ def demo_switch(lang: str = "en") -> dict:
         "ports": [{"port": p, "name": f"Port {p}", "macs": sorted(macs[ip] for ip in ips)} for p, ips in ports],
         "demo": True,
     }
+
+
+# Made-up live ping for --demo and screenshots: a typical spread for a home line, with the odd lost try.
+_DEMO_PING = {
+    "one.one.one.one": (9.0, 0.0),
+    "dns.google": (14.0, 0.0),
+    "www.microsoft.com": (23.0, 0.0),
+    "dns.quad9.net": (11.0, 0.0),
+    "doh.opendns.com": (27.0, 0.06),
+    "aws.amazon.com": (31.0, 0.0),
+    "www.akamai.com": (12.0, 0.0),
+    "github.com": (34.0, 0.04),
+}
+
+
+def demo_probe(seed: int | None = None):
+    """A stand-in for pingwatch.Prober: fake times around each service's base, never touches the network."""
+    rnd = random.Random(seed)
+
+    def probe(host: str) -> float | None:
+        base, loss = _DEMO_PING.get(host, (20.0, 0.0))
+        if rnd.random() < loss:
+            return None
+        spike = rnd.random() < 0.05
+        return round(base * (0.85 + rnd.random() * 0.3) + (base * 1.5 if spike else 0.0), 2)
+
+    return probe
+
+
+def demo_pingwatch(seed: int = 11, prefill: int = 56):
+    """A PingWatch with fake samples already in it, so the demo chart isn't empty. Marked demo for the dashboard."""
+    from .pingwatch import PingWatch
+
+    probe = demo_probe(seed)
+    watch = PingWatch(probe=probe, demo=True)
+    for t in watch.targets:
+        for _ in range(prefill):
+            watch.record(t.key, probe(t.host))
+    return watch

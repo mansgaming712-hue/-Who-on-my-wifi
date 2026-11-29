@@ -53,6 +53,11 @@ no bugs. Last full review: 2026-11-28.
 - Path trace (`Trace the path`, `wifiwho path`): runs the system's `traceroute`/`tracepath`/`tracert` with a fixed
   argument list and a fixed target, at most 4 hops, one at a time, at most every 20 seconds, with a 30-second
   timeout. Only hop numbers, IPv4 addresses and times are read from its output. *Tests:* `test_netpath.py`.
+- Live ping (`Start live ping`, `/api/ping`): only the fixed list of hostnames in `pingwatch.TARGETS`, no way to add
+  a host or an address. One round per call, at most one a second whatever the number of tabs, each try a TCP connect
+  to port 443 with a 2-second timeout, closed at once with no data sent. A try stuck in a slow name lookup is counted
+  as lost and not stacked up. Needs the token (and a viewer session in business mode); resolved addresses are never
+  sent to the browser. The dashboard stops asking when you press Stop or leave the tab. *Tests:* `test_pingwatch.py`.
 - Rooms: only admins can set them (checked on the server), the MAC is validated, room names are cleaned and cut to
   40 characters, also when the state file is edited by hand. *Tests:* `test_rooms_history.py`.
 - Checks the `Host` header (blocks DNS-rebinding attacks from websites you visit).
@@ -312,6 +317,12 @@ Review lengkap terakhir: 2026-11-28.
 - Lacak jalur (`Lacak jalurnya`, `wifiwho path`): menjalankan `traceroute`/`tracepath`/`tracert` sistem dengan
   argumen dan tujuan tetap, paling banyak 4 lompatan, satu per satu, paling sering tiap 20 detik, batas waktu 30
   detik. Dari output-nya cuma nomor lompatan, alamat IPv4 dan waktu yang dibaca. *Tes:* `test_netpath.py`.
+- Ping live (`Mulai ping live`, `/api/ping`): cuma daftar nama host tetap di `pingwatch.TARGETS`, nggak ada cara
+  menambah host atau alamat. Satu putaran per panggilan, paling sering sekali sedetik berapa pun tab yang terbuka,
+  tiap percobaan koneksi TCP ke port 443 dengan batas 2 detik, langsung ditutup tanpa kirim data. Percobaan yang
+  macet di pencarian nama dihitung hilang dan nggak ditumpuk. Butuh token (dan sesi viewer di mode bisnis); alamat
+  hasil pencarian nama nggak pernah dikirim ke browser. Dashboard berhenti minta kalau kamu tekan Berhenti atau
+  pindah tab. *Tes:* `test_pingwatch.py`.
 - Kamar: cuma admin yang bisa mengatur (dicek di server), MAC divalidasi, nama kamar dibersihkan dan dipotong 40
   karakter, juga kalau file state diedit manual. *Tes:* `test_rooms_history.py`.
 - Header `Host` dicek (mencegah serangan DNS rebinding dari website yang kamu buka).

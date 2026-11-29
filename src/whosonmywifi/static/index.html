@@ -197,6 +197,38 @@
   .lan .grp b { font: 600 15px var(--mono); }
   .lan .grp div { min-width: 0; } .lan .grp .sub { white-space: normal; }
 
+  /* live ping */
+  .pings { border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); }
+  .prow { display: grid; grid-template-columns: 30px minmax(150px, 1.3fr) 76px minmax(110px, 2fr) 150px 64px 56px; gap: 14px;
+          align-items: center; padding: 10px 14px; border-top: 1px solid var(--line); }
+  .prow:first-child { border-top: 0; }
+  .prow.ph { font: 11px var(--mono); color: var(--faint); padding-top: 9px; padding-bottom: 9px; }
+  .prow .r { text-align: right; }
+  .mark { width: 30px; height: 30px; border-radius: 6px; border: 1px solid var(--line-2); background: var(--raise);
+          display: grid; place-items: center; font: 600 10px var(--mono); color: var(--muted); letter-spacing: .2px; }
+  .prow .nm { min-width: 0; } .prow .nm b { display: block; font-weight: 600; font-size: 13.5px; }
+  .prow .nm span { display: block; font: 11.5px var(--mono); color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .prow .now { font: 600 15px var(--mono); text-align: right; white-space: nowrap; }
+  .prow .now.na { font: 500 12.5px var(--sans); color: var(--faint); } .prow .now.w { color: var(--warn); font: 500 12.5px var(--sans); }
+  .prow .spark svg { width: 100%; height: 30px; display: block; }
+  .spark .base { stroke: var(--line); stroke-width: 1; vector-effect: non-scaling-stroke; }
+  .spark .ln { fill: none; stroke: var(--accent); stroke-width: 1.5; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+  .spark .lost { fill: var(--alert); opacity: .75; }
+  .prow .num { font: 12px var(--mono); color: var(--muted); text-align: right; white-space: nowrap; }
+  .prow .num.w { color: var(--warn); }
+  .prow .num i { font-style: normal; color: var(--faint); display: none; }
+  .live { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); display: inline-block; }
+  .morebtn { margin-top: 8px; border-style: dashed; background: transparent; color: var(--muted); }
+  .morebtn:hover { color: var(--text); }
+  @media (max-width: 760px) {
+    .prow { grid-template-columns: 30px minmax(0, 1.3fr) minmax(0, .8fr) minmax(0, .8fr); grid-template-areas: "m n n v" "s s s s" "a a b c"; gap: 6px 10px; }
+    .prow.ph { display: none; }
+    .prow .mark { grid-area: m; } .prow .nm { grid-area: n; } .prow .now { grid-area: v; } .prow .spark { grid-area: s; }
+    .prow .mam { grid-area: a; } .prow .jit { grid-area: b; } .prow .loss { grid-area: c; }
+    .prow .num { text-align: left; min-width: 0; }
+    .prow .num i { display: block; font-size: 10.5px; overflow: hidden; text-overflow: ellipsis; }
+  }
+
   /* history */
   .charts { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 18px; }
   .chart { border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); padding: 14px; min-width: 0; }
@@ -364,6 +396,14 @@
       <button id="tracebtn"><span data-t="w_trace"></span></button></div>
     <div id="pathview"></div>
     <p class="foot" id="pathnote"></p>
+    <div id="pingsec" hidden>
+      <div class="intro row" style="margin-top:22px"><div><h2 style="font-size:15px" data-t="w_lp_h"></h2><p data-t="w_lp_sub"></p></div>
+        <button id="pingbtn"><i class="live" hidden></i><span></span></button></div>
+      <div id="pinglist"></div>
+      <button id="pingmore" class="morebtn" aria-expanded="false"></button>
+      <p class="foot" id="pingnote"></p>
+    </div>
+    <div id="pathrest"></div>
   </section>
   <section class="view page" id="v-sites" role="tabpanel" hidden>
     <div class="intro row"><div><h2 data-t="w_sites_h"></h2><p data-t="w_sites_sub"></p></div></div>
@@ -419,6 +459,12 @@ const WEB = {
         w_trace: "Trace the path", w_tracing: "Tracing…", w_path_never: "Not traced yet. Press Trace the path to measure the first hops.",
         w_hop_you: "This computer", w_hop_router: "Your router", w_hop_lan: "Modem or ONT (your side)", w_hop_cgnat: "ISP (shared CGNAT address)",
         w_hop_isp: "ISP network", w_hop_none: "No answer", w_hop_internet: "Internet", w_hop_n: "hop {n}", w_not_measured: "not measured",
+        w_lp_h: "Live ping to the internet", w_lp_sub: "How long it takes this computer to reach a few well-known services, about once a second while it runs. Only these services are contacted, and it stops when you leave this tab.",
+        w_lp_start: "Start live ping", w_lp_stop: "Stop", w_lp_off: "Not running. Press Start live ping to measure.",
+        w_lp_more: "Show {n} more services", w_lp_less: "Show fewer services", w_lp_col_svc: "Service", w_lp_col_now: "Now",
+        w_lp_col_hist: "Last {n} tries", w_lp_col_mam: "min / avg / max", w_lp_col_jit: "Jitter", w_lp_col_loss: "Lost",
+        w_lp_na: "unavailable", w_lp_lost: "lost", w_lp_wait: "waiting…", w_lp_chart: "Ping to {name}, last {n} tries",
+        w_lp_note: "Measured by opening a TCP connection to port 443 and closing it straight away (no data sent), not with ICMP ping. Unavailable means no answer: the name didn't resolve, or the connection was refused or timed out. Jitter is the average change between two answers in a row.",
         w_lan_h: "On your network", w_lan_note: "Which access point each device uses isn't known yet. That needs SNMP or LLDP from your switches and access points, which is planned.",
         w_path_busy: "Wait a few seconds before tracing again.", w_traced_at: "Traced at {t} with {tool}.", w_lan_total: "Measured by the router: ↓ {rx}  ↑ {tx}",
         w_lan_bw_na: "Traffic: unavailable without a router plugin.", w_beyond: "beyond hop {n}: not traced",
@@ -465,6 +511,12 @@ const WEB = {
         w_trace: "Lacak jalurnya", w_tracing: "Lagi melacak…", w_path_never: "Belum dilacak. Tekan Lacak jalurnya untuk mengukur hop pertama.",
         w_hop_you: "Komputer ini", w_hop_router: "Router kamu", w_hop_lan: "Modem atau ONT (sisi kamu)", w_hop_cgnat: "ISP (alamat CGNAT bersama)",
         w_hop_isp: "Jaringan ISP", w_hop_none: "Nggak menjawab", w_hop_internet: "Internet", w_hop_n: "hop {n}", w_not_measured: "nggak diukur",
+        w_lp_h: "Ping live ke internet", w_lp_sub: "Berapa lama komputer ini butuh buat nyampe ke beberapa layanan terkenal, kira-kira sedetik sekali selama jalan. Cuma layanan ini yang dihubungi, dan berhenti sendiri kalau kamu pindah tab.",
+        w_lp_start: "Mulai ping live", w_lp_stop: "Berhenti", w_lp_off: "Belum jalan. Tekan Mulai ping live buat mengukur.",
+        w_lp_more: "Tampilkan {n} layanan lain", w_lp_less: "Sembunyikan layanan lain", w_lp_col_svc: "Layanan", w_lp_col_now: "Sekarang",
+        w_lp_col_hist: "{n} percobaan terakhir", w_lp_col_mam: "min / rata-rata / maks", w_lp_col_jit: "Jitter", w_lp_col_loss: "Hilang",
+        w_lp_na: "nggak tersedia", w_lp_lost: "hilang", w_lp_wait: "nunggu…", w_lp_chart: "Ping ke {name}, {n} percobaan terakhir",
+        w_lp_note: "Diukur dengan membuka koneksi TCP ke port 443 lalu langsung ditutup (tanpa kirim data), bukan ping ICMP. Nggak tersedia artinya nggak ada jawaban: namanya nggak ketemu, atau koneksinya ditolak atau kelamaan. Jitter itu rata-rata perubahan antara dua jawaban berturut-turut.",
         w_lan_h: "Di jaringan kamu", w_lan_note: "Tiap perangkat nyambung ke access point yang mana belum diketahui. Itu butuh SNMP atau LLDP dari switch dan access point kamu, dan sudah direncanakan.",
         w_path_busy: "Tunggu beberapa detik sebelum melacak lagi.", w_traced_at: "Dilacak jam {t} pakai {tool}.", w_lan_total: "Diukur router: ↓ {rx}  ↑ {tx}",
         w_lan_bw_na: "Pemakaian: nggak tersedia tanpa plugin router.", w_beyond: "setelah hop {n}: nggak dilacak",
@@ -831,9 +883,10 @@ function renderPath() {
     html += linkBox(t("w_beyond", { n: P.max }), false) + hopBox("none", t("w_hop_internet"), "", "");
   }
   html += `</div>`;
-  if (P && P.hops) html += equipment(P.hops, g);
   if (P && P.error) html = `<div class="emptybox">${esc(t(P.error))}</div>` + html;
   else if (!P) html += `<p class="foot">${esc(t("w_path_never"))}</p>`;
+  document.getElementById("pathview").innerHTML = html;
+  html = P && P.hops ? equipment(P.hops, g) : "";
   if (res) {
     const groups = {};
     for (const d of res.devices) if (!d.is_gateway && !d.is_self) (groups[d.device_type] = groups[d.device_type] || []).push(d);
@@ -843,7 +896,8 @@ function renderPath() {
       <div class="sub">${esc(groups[k].slice(0, 3).map(nameOf).join(", "))}${groups[k].length > 3 ? "…" : ""}</div></div></div>`).join("")}</div>`;
     html += `<p class="foot">${esc(t("w_lan_note"))}</p>`;
   }
-  document.getElementById("pathview").innerHTML = html;
+  document.getElementById("pathrest").innerHTML = html;
+  renderPing();
   document.getElementById("pathnote").textContent = P && P.hops && P.hops.length ? t("w_traced_at", { t: fmtTime(P.at), tool: P.tool }) + (P.demo ? " " + t("w_demo") + "." : "") : "";
 }
 document.getElementById("tracebtn").onclick = async () => {
@@ -851,6 +905,81 @@ document.getElementById("tracebtn").onclick = async () => {
   if (r.status === 429) document.getElementById("pathnote").textContent = t("w_path_busy");
   setTimeout(load, 300);
 };
+
+// ---- live ping ------------------------------------------------------------
+// Runs only while switched on and the Path tab is open; the server sends at most one round a second.
+let PING = null, pingOn = false, pingMore = false, pingTimer = null, pingBusy = false;
+const pnum = v => v == null ? "–" : (v < 100 ? v.toFixed(1) : String(Math.round(v)));
+const ppct = v => v == null ? "–" : (Number.isInteger(v) ? v : v.toFixed(1)) + "%";
+function spark(series, max, n, label) {
+  const W = 240, H = 30, step = W / Math.max(1, n - 1), x0 = W - (series.length - 1) * step;
+  let d = "", pen = false, lost = "";
+  series.forEach((v, i) => {
+    const x = x0 + i * step;
+    if (v == null) { pen = false; lost += `<rect class="lost" x="${(x - 1).toFixed(1)}" y="${H - 5}" width="2" height="5"/>`; return; }
+    d += (pen ? "L" : "M") + x.toFixed(1) + " " + (2 + (H - 7) * (1 - Math.min(v, max) / max)).toFixed(1); pen = true;
+  });
+  return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="${esc(label)}"><line class="base" x1="0" x2="${W}" y1="${H - 0.5}" y2="${H - 0.5}"/><path class="ln" d="${d}"/>${lost}</svg>`;
+}
+function pingRow(r, max, n) {
+  const ok = r.sent - r.lost;
+  let now;
+  if (!r.sent) now = `<span class="now na">${esc(t("w_lp_wait"))}</span>`;
+  else if (!ok) now = `<span class="now na">${esc(t("w_lp_na"))}</span>`;
+  else if (r.last == null) now = `<span class="now w">${esc(t("w_lp_lost"))}</span>`;
+  else now = `<span class="now">${esc(ms(r.last))}</span>`;
+  return `<div class="prow"><span class="mark" aria-hidden="true">${esc(r.mark)}</span><span class="nm"><b>${esc(r.name)}</b><span>${esc(r.host)}</span></span>${now}
+    <span class="spark">${spark(r.series, max, n, t("w_lp_chart", { name: r.name, n }))}</span>
+    <span class="num mam"><i>${esc(t("w_lp_col_mam"))} </i>${pnum(r.min)} / ${pnum(r.avg)} / ${pnum(r.max)}</span>
+    <span class="num jit"><i>${esc(t("w_lp_col_jit"))} </i>${r.jitter == null ? "–" : esc(ms(r.jitter))}</span>
+    <span class="num loss ${r.lost ? "w" : ""}"><i>${esc(t("w_lp_col_loss"))} </i>${ppct(r.loss_pct)}</span></div>`;
+}
+function renderPing() {
+  const sec = document.getElementById("pingsec");
+  sec.hidden = !S || !S.can_ping;
+  if (sec.hidden) return;
+  const btn = document.getElementById("pingbtn"), more = document.getElementById("pingmore"), list = document.getElementById("pinglist");
+  btn.querySelector("span").textContent = pingOn ? t("w_lp_stop") : t("w_lp_start");
+  btn.querySelector(".live").hidden = !pingOn;
+  btn.classList.toggle("primary", !pingOn);
+  more.textContent = pingMore ? t("w_lp_less") : t("w_lp_more", { n: S.ping_more || 0 });
+  more.setAttribute("aria-expanded", pingMore);
+  more.hidden = !S.ping_more;
+  const n = PING ? PING.window : 60;
+  if (!PING) {
+    list.className = "";
+    list.innerHTML = `<div class="emptybox">${esc(t("w_lp_off"))}</div>`;
+  } else {
+    const rows = PING.targets.filter(r => r.group === "main" || pingMore);
+    const max = Math.max(5, ...rows.flatMap(r => r.series.filter(v => v != null))) * 1.15;
+    list.className = "pings";
+    list.innerHTML = `<div class="prow ph"><span></span><span>${esc(t("w_lp_col_svc"))}</span><span class="r">${esc(t("w_lp_col_now"))}</span><span>${esc(t("w_lp_col_hist", { n }))}</span>
+      <span class="r">${esc(t("w_lp_col_mam"))}</span><span class="r">${esc(t("w_lp_col_jit"))}</span><span class="r">${esc(t("w_lp_col_loss"))}</span></div>` +
+      rows.map(r => pingRow(r, max, n)).join("");
+  }
+  document.getElementById("pingnote").textContent = t("w_lp_note") + (PING && PING.demo ? " " + t("w_demo") + "." : "");
+}
+function pingStop() {
+  pingOn = false;
+  if (pingTimer) { clearInterval(pingTimer); pingTimer = null; }
+  renderPing();
+}
+async function pingTick() {
+  if (!pingOn || pingBusy || document.hidden) return;
+  if (view !== "path" || !S || !S.can_ping) { pingStop(); return; }
+  pingBusy = true;
+  try {
+    const r = await post("/api/ping", { more: pingMore });
+    if (r.ok) PING = r;
+  } catch (e) { /* the next tick tries again */ } finally { pingBusy = false; }
+  if (pingOn) renderPing();
+}
+document.getElementById("pingbtn").onclick = () => {
+  if (pingOn) { pingStop(); return; }
+  pingOn = true; renderPing(); pingTick();
+  pingTimer = setInterval(pingTick, 1000);
+};
+document.getElementById("pingmore").onclick = () => { pingMore = !pingMore; renderPing(); };
 
 // ---- history ------------------------------------------------------------
 async function loadHistory(force) {
@@ -1267,6 +1396,7 @@ document.getElementById("filter2").oninput = () => renderDevices();
 function setView(v, focusTab) {
   if (!VIEWS.includes(v)) v = "overview";
   if (v !== view) closeDrawer(false);
+  if (v !== "path" && pingOn) pingStop();  // live ping never runs in the background
   view = v;
   VIEWS.forEach(k => { document.getElementById("v-" + k).hidden = k !== v; });
   document.querySelectorAll("#tabs button").forEach(b => {
