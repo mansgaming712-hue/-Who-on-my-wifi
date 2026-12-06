@@ -64,14 +64,27 @@ CREATE TABLE IF NOT EXISTS events (
     delivered TEXT NOT NULL DEFAULT ''
 );
 CREATE INDEX IF NOT EXISTS events_ts ON events(ts);
+CREATE TABLE IF NOT EXISTS sensor_checks (
+    ts REAL NOT NULL,
+    site TEXT NOT NULL,
+    sensor TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    target TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL,
+    latency_ms REAL,
+    detail TEXT NOT NULL DEFAULT '',
+    fails INTEGER NOT NULL DEFAULT 0,
+    demo INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS sensor_checks_ts ON sensor_checks(site, sensor, ts);
 """
 
-EVENT_KINDS = ("new", "offline", "online", "back")
+EVENT_KINDS = ("new", "offline", "online", "back", "sensor")
 
 
 @dataclass
 class Event:
-    kind: str  # one of EVENT_KINDS
+    kind: str  # one of EVENT_KINDS. For "sensor": name is the sensor, detail is "old>new" plus " reason" if any
     mac: str = ""
     ip: str = ""
     name: str = ""
@@ -176,7 +189,21 @@ class History:
         with self.db:
             n = self.db.execute("DELETE FROM scans WHERE started < ?", (cutoff,)).rowcount
             self.db.execute("DELETE FROM events WHERE ts < ?", (cutoff,))
+            self.db.execute("DELETE FROM sensor_checks WHERE ts < ?", (cutoff,))
         return n
+
+    def record_checks(self, site: str, rows: list[dict], demo: bool = False) -> None:
+        """One row per sensor check: name, kind, target, status, latency_ms (None if not measured), detail, fails, ts."""
+        with self.db:
+            self.db.executemany(
+                "INSERT INTO sensor_checks (ts, site, sensor, kind, target, status, latency_ms, detail, fails, demo)"
+                " VALUES (?,?,?,?,?,?,?,?,?,?)",
+                [
+                    (r["ts"], site, r["name"], r["kind"], r.get("target", ""), r["status"], r.get("latency_ms"),
+                     r.get("detail", ""), int(r.get("fails", 0)), int(demo))
+                    for r in rows
+                ],
+            )  # fmt: skip
 
     # reading ---------------------------------------------------------------
     def devices(self, site: str | None = None) -> list[dict]:
@@ -215,6 +242,60 @@ class History:
             q += " AND site=?"
             args.append(site)
         return [dict(r) for r in self.db.execute(q + " ORDER BY started DESC LIMIT ?", [*args, limit])]
+
+    def latest_sensors(self, site: str | None = None) -> list[dict]:
+        """Each sensor's most recent check (per site), newest sites first. Empty when the monitor has no sensors."""
+        rows = self.db.execute(
+            "SELECT c.* FROM sensor_checks c JOIN (SELECT site, sensor, MAX(ts) AS ts FROM sensor_checks"
+            " WHERE (? = '' OR site = ?) GROUP BY site, sensor) m ON c.site = m.site AND c.sensor = m.sensor AND c.ts = m.ts"
+            " ORDER BY c.site, c.sensor",
+            (site or "", site or ""),
+        )
+        return [
+            {
+                "site": r["site"],
+                "name": r["sensor"],
+                "kind": r["kind"],
+                "target": r["target"],
+                "status": r["status"],
+                "latency_ms": r["latency_ms"],
+                "detail": r["detail"],
+                "fails": r["fails"],
+                "at": r["ts"],
+                "demo": bool(r["demo"]),
+            }
+            for r in rows
+        ]
+
+    def sensor_summary(self, since: float, site: str | None = None) -> list[dict]:
+        """Per sensor since ``since``: checks, how many weren't down (its uptime), average measured latency (None if
+        none was measured), and the latest status."""
+        latest = {(r["site"], r["name"]): r for r in self.latest_sensors(site)}
+        out = []
+        for r in self.db.execute(
+            "SELECT site, sensor, COUNT(*) AS n, SUM(status != 'down') AS up, AVG(latency_ms) AS lat,"
+            " SUM(status = 'warn') AS warn FROM sensor_checks WHERE ts >= ? AND (? = '' OR site = ?)"
+            " GROUP BY site, sensor ORDER BY site, sensor",
+            (since, site or "", site or ""),
+        ):
+            last = latest.get((r["site"], r["sensor"]), {})
+            out.append(
+                {
+                    "site": r["site"],
+                    "name": r["sensor"],
+                    "kind": last.get("kind", ""),
+                    "target": last.get("target", ""),
+                    "status": last.get("status", "unknown"),
+                    "latency_ms": last.get("latency_ms"),
+                    "detail": last.get("detail", ""),
+                    "at": last.get("at"),
+                    "checks": r["n"],
+                    "uptime": round(100 * r["up"] / r["n"], 1) if r["n"] else None,
+                    "warn": r["warn"],
+                    "avg_ms": round(r["lat"], 2) if r["lat"] is not None else None,
+                }
+            )
+        return out
 
     def device_timeline(self, mac: str, since: float = 0.0, limit: int = 500) -> list[dict]:
         """Every sighting of one device, newest first, with the scan time. Traffic is NULL when not measured."""
@@ -323,4 +404,5 @@ class History:
             "router_uptime": router_uptime,
             "router_rtt_ms": round(sum(rtts) / len(rtts), 2) if rtts else None,
             "devices": devs,
+            "sensors": self.sensor_summary(since, site),
         }

@@ -34,10 +34,11 @@ NAMES = {
     "offline": "Device offline",
     "online": "Device back online",
     "back": "Device back after a long time",
+    "sensor": "Sensor status changed",
     "test": "Test message",
 }
 # syslog severity (RFC 5424) and CEF severity (0-10) per event kind
-SEVERITY = {"new": (4, 6), "back": (5, 4), "offline": (5, 3), "online": (6, 1), "test": (6, 0)}
+SEVERITY = {"new": (4, 6), "back": (5, 4), "offline": (5, 3), "online": (6, 1), "sensor": (4, 5), "test": (6, 0)}
 FORMATS = ("json", "cef", "rfc5424")
 PROTOCOLS = ("udp", "tcp", "tls")
 UDP_MAX = 2048  # bytes; longer datagrams are cut at a character boundary

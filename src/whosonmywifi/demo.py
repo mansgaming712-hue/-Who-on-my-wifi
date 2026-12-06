@@ -164,6 +164,7 @@ def demo_db(lang: str = "en", hours: int = 24, step_minutes: int = 10, preset: s
     now = time.time()
     steps = max(1, hours * 60 // step_minutes)
     sites = demo_sites(lang) if preset == "office" else ("demo",)
+    states: dict = {}
     for si, site in enumerate(sites):
         for i in range(steps, 0, -1):
             if si == 2 and i < 18:
@@ -192,9 +193,67 @@ def demo_db(lang: str = "en", hours: int = 24, step_minutes: int = 10, preset: s
                     d.ip = pre + d.ip.rsplit(".", 1)[1]
                 res.network, res.interface_ip, res.gateway = pre + "0/24", pre + res.interface_ip.rsplit(".", 1)[1], pre + "1"
             hist.record_scan(site, res)
+            if si == 0:
+                _demo_sensor_round(hist, site, at, hour, lang, rnd, states)
         if si == 0:
             hist.add_event(Event("new", "de:ad:be:ef:66:66", "192.168.88.66", "", "", now - 2 * step_minutes * 60, site))
     return hist
+
+
+def demo_sensors(lang: str = "en"):
+    """Made-up sensors for --demo: what a [sensor:...] section would configure. Never checked over the network."""
+    from .sensors import make
+
+    en = lang == "en"
+    return [
+        make("Router web page" if en else "Halaman router", "http", "http://192.168.88.1/", warn_ms=300),
+        make("Front camera" if en else "Kamera depan", "ping", "192.168.88.41", warn_ms=50, down_after=2),
+        make("Printer" if en else "Printer", "tcp", "192.168.88.50", port=9100, warn_ms=100),
+        make("Internet DNS" if en else "DNS internet", "dns", "example.com", server="1.1.1.1", warn_ms=80),
+        make("Shop website" if en else "Website toko", "http", "https://example.com/", warn_ms=250),
+    ]
+
+
+_DEMO_SENSOR_MS = {"http://192.168.88.1/": 18.0, "192.168.88.41": 4.0, "192.168.88.50": 6.0, "example.com": 21.0,
+                   "https://example.com/": 240.0}  # fmt: skip
+
+
+def demo_check(hour_fn=lambda: time.localtime().tm_hour, rnd: random.Random | None = None):
+    """A stand-in for sensors.run_check: made-up times, the camera off between 03:00 and 04:00 like in the demo scans,
+    and the website slow in the evening. Never touches the network."""
+    from .sensors import Check
+
+    rnd = rnd or random.Random(5)
+
+    def check(s) -> Check:
+        hour = hour_fn()
+        if s.target == "192.168.88.41" and 3 <= hour < 4:
+            return Check(False, None, "no reply")
+        base = _DEMO_SENSOR_MS.get(s.target, 20.0)
+        if s.target.startswith("https://") and 19 <= hour < 21:
+            base *= 2.2
+        return Check(True, round(base * (0.8 + rnd.random() * 0.4), 1), "HTTP 200" if s.kind == "http" else "")
+
+    return check
+
+
+def _demo_sensor_round(hist, site: str, at: float, hour: int, lang: str, rnd: random.Random, states: dict) -> None:
+    from .history import Event
+    from .sensors import State, next_state, worth_alert
+
+    check = demo_check(lambda: hour, rnd)
+    rows = []
+    for s in demo_sensors(lang):
+        c = check(s)
+        prev = states.get(s.name, State())
+        new = next_state(s, prev, c, at)
+        states[s.name] = new
+        rows.append({"ts": at, "name": s.name, "kind": s.kind, "target": s.describe(), "status": new.status,
+                     "latency_ms": new.latency_ms, "detail": new.detail, "fails": new.fails})  # fmt: skip
+        if worth_alert(prev.status, new.status):
+            detail = f"{prev.status}>{new.status}" + (f" {new.detail}" if new.detail else "")
+            hist.add_event(Event("sensor", "", s.describe(), s.name, detail, at, site))
+    hist.record_checks(site, rows, demo=True)
 
 
 def demo_history(lang: str = "en", hours: int = 24, step_minutes: int = 10, preset: str = "home", site: str = "") -> dict:

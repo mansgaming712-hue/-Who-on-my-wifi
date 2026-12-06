@@ -16,6 +16,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from . import netinfo
+from .sensors import MAX_SENSORS, Sensor, SensorError
+from .sensors import make as make_sensor
 from .store import config_dir
 
 SECRET_ENV = {
@@ -111,6 +113,27 @@ follow_lldp = yes
 # Stop after this many switches in one read.
 max_switches = 16
 
+# Sensors: one [sensor:Name] section per check, run on every scan cycle. Each checks exactly one target.
+#   type = ping (host), tcp (host + port), http (http:// or https:// URL; 2xx/3xx = working), dns (name to look up,
+#   optionally on server = a DNS server's address).
+#   warn_ms: slower than this is Warning. down_after: this many failed checks in a row is Down (fewer is Warning).
+#   timeout: seconds per check. Alerts go to the channels above only when a sensor's status changes.
+# [sensor:Router web page]
+# type = http
+# target = http://192.168.1.1/
+# warn_ms = 300
+# down_after = 3
+#
+# [sensor:File server]
+# type = tcp
+# target = 192.168.1.20
+# port = 445
+#
+# [sensor:Internet DNS]
+# type = dns
+# target = example.com
+# server = 1.1.1.1
+
 [history]
 # Where scan history is kept (SQLite). Empty = history.db in the app's config folder.
 path =
@@ -189,6 +212,7 @@ class MonitorConfig:
     central_ca: str = ""
     syslog: SyslogConfig = field(default_factory=SyslogConfig)
     snmp: SnmpConfig = field(default_factory=SnmpConfig)
+    sensors: list[Sensor] = field(default_factory=list)
 
     def history_file(self) -> Path:
         return self.history_path or (config_dir() / "history.db")
@@ -342,11 +366,46 @@ def parse(text: str, path: Path | None = None) -> MonitorConfig:
         follow_lldp=_bool(sn, "follow_lldp", True),
         max_switches=_int(sn, "max_switches", 16, 1, 64),
     )
+    cfg.sensors = _sensors(cp)
     h = cp["history"]
     hp = h.get("path", fallback="").strip()
     cfg.history_path = Path(hp).expanduser() if hp else None
     cfg.retain_days = _int(h, "retain_days", 90, 1, 3650)
     return cfg
+
+
+def _sensors(cp: configparser.ConfigParser) -> list[Sensor]:
+    from .models import safe_text
+
+    out: list[Sensor] = []
+    seen: set[str] = set()
+    for sec_name in cp.sections():
+        if not sec_name.lower().startswith("sensor:"):
+            continue
+        name = safe_text(sec_name.split(":", 1)[1].strip(), 60)
+        if not name:
+            raise ConfigError(f"[{sec_name}]: give the sensor a name, e.g. [sensor:Router]")
+        if name.lower() in seen:
+            raise ConfigError(f"[{sec_name}]: another sensor already has this name")
+        seen.add(name.lower())
+        sec = cp[sec_name]
+        try:
+            sensor = make_sensor(
+                name,
+                sec.get("type", fallback=""),
+                sec.get("target", fallback=""),
+                port=_int(sec, "port", 0, 1, 65535),
+                server=sec.get("server", fallback=""),
+                warn_ms=_int(sec, "warn_ms", 500, 1, 60000),
+                down_after=_int(sec, "down_after", 3, 1, 20),
+                timeout=_int(sec, "timeout", 5, 1, 30),
+            )
+        except SensorError as exc:
+            raise ConfigError(f"[{sec_name}] {exc}") from None
+        out.append(sensor)
+        if len(out) > MAX_SENSORS:
+            raise ConfigError(f"at most {MAX_SENSORS} sensors")
+    return out
 
 
 def load(path: Path) -> MonitorConfig:

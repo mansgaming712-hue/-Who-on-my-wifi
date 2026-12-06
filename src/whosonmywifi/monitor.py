@@ -10,6 +10,7 @@ import time
 from dataclasses import dataclass, field
 from typing import Callable
 
+from . import sensors as sensmod
 from .alerts import Channel, deliver
 from .config import MonitorConfig
 from .history import Event, History
@@ -64,12 +65,54 @@ class Monitor:
     log: Callable[[str], None] = print
     demo: bool = False
     reporter: object = None  # central.Reporter when [central] is set: each scan also goes to the central server
+    check: Callable[[sensmod.Sensor], sensmod.Check] = sensmod.run_check  # one sensor check; swapped in tests and --demo
 
     def __post_init__(self):
         self.t = T(self.cfg.language)
         self.presence = PresenceTracker(self.cfg.offline_after)
         self.last: dict[str, Device] = {}
         self.scans = 0
+        # Pick up where the last run left off, so restarting the monitor doesn't alert again for the same status.
+        self.sensor_state: dict[str, sensmod.State] = {}
+        try:
+            for r in self.history.latest_sensors(self.cfg.site.name):
+                self.sensor_state[r["name"]] = sensmod.State(r["status"], r["fails"], r["latency_ms"], r["detail"], r["at"])
+        except Exception:  # an unreadable history row never stops the monitor
+            self.sensor_state = {}
+
+    # sensors -----------------------------------------------------------------
+    def run_sensors(self) -> list[Event]:
+        """Check every sensor once, record each result, and return an event for each status change worth an alert."""
+        sensors = self.cfg.sensors
+        if not sensors:
+            return []
+        checks = sensmod.run_all(sensors, self.check)
+        now = time.time()
+        rows, events = [], []
+        for s, c in zip(sensors, checks):
+            prev = self.sensor_state.get(s.name, sensmod.State())
+            new = sensmod.next_state(s, prev, c, now)
+            self.sensor_state[s.name] = new
+            rows.append({"ts": now, "name": s.name, "kind": s.kind, "target": s.describe(), "status": new.status,
+                         "latency_ms": new.latency_ms, "detail": new.detail, "fails": new.fails})  # fmt: skip
+            if sensmod.worth_alert(prev.status, new.status):
+                detail = f"{prev.status}>{new.status}" + (f" {new.detail}" if new.detail else "")
+                events.append(Event("sensor", "", s.describe(), s.name, detail, now, self.cfg.site.name))
+        self.history.record_checks(self.cfg.site.name, rows, demo=self.demo)
+        return events
+
+    def sensor_line(self, e: Event) -> str:
+        t = self.t
+        change, _, reason = e.detail.partition(" ")
+        old, _, new = change.partition(">")
+        bits = [t("ev_sensor"), e.name, t(f"sens_st_{new}") if new in sensmod.STATUSES else new]
+        if old in sensmod.STATUSES and old != "unknown":
+            bits.append(t("sens_was", s=t(f"sens_st_{old}")))
+        if reason:
+            bits.append(t("sens_slow") if reason == "slow" else reason)
+        if e.ip:
+            bits.append(e.ip)
+        return " · ".join(bits)
 
     # one cycle ---------------------------------------------------------------
     def detect(self, res: ScanResult) -> list[Event]:
@@ -109,11 +152,14 @@ class Monitor:
 
     def message(self, events: list[Event], network: str) -> tuple[str, str]:
         t, site = self.t, self.cfg.site.name
-        counts = {k: sum(1 for e in events if e.kind == k) for k in ("new", "offline", "online", "back")}
+        counts = {k: sum(1 for e in events if e.kind == k) for k in ("new", "offline", "online", "back", "sensor")}
         parts = [t(f"alert_{k}", n=n) for k, n in counts.items() if n]
         subject = ("[DEMO] " if self.demo else "") + f"{site}: " + ", ".join(parts)
         lines = []
         for e in events:
+            if e.kind == "sensor":
+                lines.append(self.sensor_line(e))
+                continue
             bits = [t(f"ev_{e.kind}"), e.name]
             if e.kind == "back":
                 bits.append(t("ev_days", days=e.detail))
@@ -127,7 +173,12 @@ class Monitor:
     def run_once(self) -> list[Event]:
         res = self.scan_fn()
         self.history.record_scan(self.cfg.site.name, res)
-        events = [self.history.add_event(e) for e in self.detect(res)]
+        found = self.detect(res)
+        try:
+            found += self.run_sensors()
+        except Exception as exc:  # sensors never stop the scan's own alerts
+            self.log(self.t("sens_failed", err=exc))
+        events = [self.history.add_event(e) for e in found]
         self.scans += 1
         self.log(self.t("mon_scan_line", when=time.strftime("%H:%M:%S"), n=len(res.devices), events=len(events)))
         if events and self.channels:

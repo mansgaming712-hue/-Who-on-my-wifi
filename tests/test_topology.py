@@ -342,6 +342,7 @@ def test_dashboard_topology_off_says_why():
         assert call(port, "POST", "/api/topology", dash.token)[0] == 429
     finally:
         httpd.shutdown()
+        httpd.server_close()
 
 
 def test_dashboard_reads_once_then_waits():
@@ -365,6 +366,7 @@ def test_dashboard_reads_once_then_waits():
         assert reads == [1]
     finally:
         httpd.shutdown()
+        httpd.server_close()
 
 
 def test_dashboard_read_failure_is_reported_not_guessed():
@@ -404,3 +406,4 @@ def test_dashboard_topology_needs_login_in_business_mode():
         assert "topology_read" in auth.audit_path().read_text(encoding="utf-8")
     finally:
         httpd.shutdown()
+        httpd.server_close()

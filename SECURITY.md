@@ -135,6 +135,18 @@ no bugs. Last full review: 2026-11-28.
   per read. A switch that doesn't answer is drawn "Not answering", one that wasn't read "Not read"; nothing is guessed.
   *Tests:* `test_topology.py`.
 
+**Sensors** (`[sensor:Name]` in monitor.ini)
+
+- Each sensor checks exactly one target you wrote down: one host (ping), one host and port (TCP connect, closed at
+  once, no data sent), one http(s) URL (one GET, headers only, the body isn't read; redirects only to http(s), at most
+  5) or one DNS question. Hosts are checked to be a single name or address: no ranges, CIDR, broadcast, multicast
+  or anything that starts with `-` (so nothing reaches `ping` as an option). At most 50 sensors, run once per
+  monitor cycle, so a sensor can't be turned into a scan. URLs can't carry a user or password.
+- DNS replies are read as untrusted: only the server you named, the random query id must match, and anything else
+  is ignored until the timeout. A check that fails or crashes is "failed", never a guess; a time that wasn't
+  measured is stored as NULL and shown as "unavailable". Alerts go only to your channels, only on a status change.
+  *Tests:* `test_sensors.py`.
+
 **Syslog / SIEM and exports** (`[syslog]`, `wifiwho export`)
 
 - Plain udp/tcp syslog only to a private address, resolved once and used as resolved (no DNS rebinding); anything
@@ -402,6 +414,19 @@ Review lengkap terakhir: 2026-11-28.
   komputer ini, atau /24 dari switch yang diatur, dan cuma IPv4 privat; paling banyak `max_switches` (1–64) switch dan
   90 detik per pembacaan. Switch yang nggak jawab digambar "Nggak menjawab", yang nggak terbaca "Nggak dibaca"; nggak ada
   yang dikira-kira. *Tes:* `test_topology.py`.
+
+**Sensor** (`[sensor:Nama]` di monitor.ini)
+
+- Tiap sensor cuma ngecek satu target yang kamu tulis: satu host (ping), satu host dan port (koneksi TCP, langsung
+  ditutup, nggak kirim data), satu URL http(s) (satu GET, cuma header, isinya nggak dibaca; redirect cuma ke http(s),
+  paling banyak 5) atau satu pertanyaan DNS. Host dicek harus satu nama atau alamat: nggak boleh rentang, CIDR,
+  broadcast, multicast, atau yang diawali `-` (jadi nggak ada yang masuk ke `ping` sebagai opsi). Paling banyak 50
+  sensor, jalan sekali tiap siklus monitor, jadi sensor nggak bisa dipakai buat scan. URL nggak boleh berisi user
+  atau password.
+- Balasan DNS dibaca sebagai input nggak dipercaya: cuma dari server yang kamu sebut, id acaknya harus cocok, yang
+  lain diabaikan sampai batas waktu. Cek yang gagal atau error dihitung "gagal", nggak pernah dikira-kira; waktu yang
+  nggak terukur disimpan NULL dan ditampilkan "nggak tersedia". Alert cuma ke channel kamu, cuma waktu status
+  berubah. *Tes:* `test_sensors.py`.
 
 **Syslog / SIEM dan ekspor** (`[syslog]`, `wifiwho export`)
 

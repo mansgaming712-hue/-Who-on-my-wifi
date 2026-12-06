@@ -146,6 +146,19 @@
   .tlegend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; border: 2px solid; }
   .tlegend .ok { border-color: var(--accent); } .tlegend .warn { border-color: var(--warn); } .tlegend .down { border-color: var(--alert); }
   .tlegend .unknown { border-color: var(--faint); border-style: dashed; }
+  #sensbox { border-bottom: 1px solid var(--line); }
+  #sensbox .head { justify-content: space-between; }
+  #senslist { max-height: 168px; overflow: auto; }
+  .sens { display: flex; align-items: center; gap: 10px; padding: 7px 14px; font-size: 13px; min-width: 0; }
+  .sens + .sens { border-top: 1px solid var(--line); }
+  .sens .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .sens .vl { font-family: var(--mono); font-size: 12px; color: var(--muted); white-space: nowrap; }
+  .sdot { width: 9px; height: 9px; border-radius: 50%; flex: none; border: 2px solid var(--faint); }
+  .sdot.ok { background: var(--accent); border-color: var(--accent); } .sdot.warn { background: var(--warn); border-color: var(--warn); }
+  .sdot.down { background: var(--alert); border-color: var(--alert); } .sdot.unknown { border-style: dashed; }
+  .sst { white-space: nowrap; } .sst.ok { color: var(--accent); } .sst.warn { color: var(--warn); } .sst.down { color: var(--alert); } .sst.unknown { color: var(--faint); }
+  button.textbtn { height: auto; background: none; border: 0; padding: 2px 0; color: var(--muted); font: 500 12px var(--sans); cursor: pointer; }
+  button.textbtn:hover { color: var(--text); border: 0; }
   #topodetail .card { border: 1px solid var(--line); border-radius: var(--r); padding: 14px 16px; margin-top: 14px; background: var(--surface); }
   #topodetail h3 { margin: 0 0 6px; font-size: 15px; display: flex; gap: 8px; align-items: center; }
   #topodetail dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; margin: 10px 0 0; font-size: 13px; }
@@ -400,6 +413,7 @@
     </section>
     <aside>
       <div id="tiles" class="tiles"></div>
+      <div id="sensbox" hidden><div class="head"><h2 data-t="w_sens_h"></h2><button class="textbtn" id="sensmore" data-t="w_sens_more"></button></div><div id="senslist"></div></div>
       <div class="head"><h2 data-t="w_devices"></h2><input id="filter" autocomplete="off" aria-label="Filter"></div>
       <div id="list"></div>
     </aside>
@@ -529,6 +543,10 @@ const WEB = {
         w_ch_devices: "Devices online", w_ch_devices_sub: "Count at each scan.", w_ch_ping: "Router ping", w_ch_ping_sub: "Red marks: the router didn't answer that scan.",
         w_up_h: "Uptime per device", w_c_uptime: "Seen in", w_c_avg: "Avg ping", w_c_last: "Last seen", w_hist_demo: "Demo history: made-up scans.",
         w_up_note: "Seen in: the share of scans that found the device, counted from the first scan that saw it.",
+        w_sens_h: "Sensors", w_sens_more: "History", w_sens_ok: "OK", w_sens_warn: "Warning", w_sens_down: "Down", w_sens_unknown: "Not checked yet",
+        w_sens_na: "unavailable", w_sens_slow: "slow", w_sens_c_status: "Status", w_sens_c_up: "Not down", w_sens_c_avg: "Avg time", w_sens_c_last: "Last check",
+        w_sens_c_target: "Checks", w_sens_note: "Sensors are checked on every monitor scan. Not down: the share of checks that weren't Down. Times are only what was measured; a failed check has none.",
+        w_sens_k_ping: "Ping", w_sens_k_tcp: "TCP port", w_sens_k_http: "Web page", w_sens_k_dns: "DNS",
         w_v_sites: "Sites", w_sites_h: "Sites", w_sites_sub: "Each office or branch whose agent reports here. Numbers are from each site's own scans and router, over the last 24 hours.",
         w_k_sites_on: "Sites reporting", w_k_sites_stale: "Not reporting", w_k_sites_dev: "Devices online", w_k_sites_dev_sub: "latest scan of each site",
         w_c_site: "Site", w_c_lastrep: "Last report", w_c_reach: "Router reachable", w_c_newdev: "New devices", w_c_lastdev: "Devices at last scan",
@@ -597,6 +615,10 @@ const WEB = {
         w_ch_devices: "Perangkat online", w_ch_devices_sub: "Jumlah di tiap scan.", w_ch_ping: "Ping router", w_ch_ping_sub: "Tanda merah: router nggak menjawab di scan itu.",
         w_up_h: "Uptime per perangkat", w_c_uptime: "Kelihatan di", w_c_avg: "Rata-rata ping", w_c_last: "Terakhir kelihatan", w_hist_demo: "Riwayat demo: scan karangan.",
         w_up_note: "Kelihatan di: persentase scan yang menemukan perangkat itu, dihitung dari scan pertama yang melihatnya.",
+        w_sens_h: "Sensor", w_sens_more: "Riwayat", w_sens_ok: "OK", w_sens_warn: "Peringatan", w_sens_down: "Mati", w_sens_unknown: "Belum dicek",
+        w_sens_na: "nggak tersedia", w_sens_slow: "lambat", w_sens_c_status: "Status", w_sens_c_up: "Nggak mati", w_sens_c_avg: "Rata-rata waktu", w_sens_c_last: "Cek terakhir",
+        w_sens_c_target: "Yang dicek", w_sens_note: "Sensor dicek di tiap scan monitor. Nggak mati: persentase cek yang statusnya bukan Mati. Waktu cuma yang benar-benar diukur; cek yang gagal nggak punya waktu.",
+        w_sens_k_ping: "Ping", w_sens_k_tcp: "Port TCP", w_sens_k_http: "Halaman web", w_sens_k_dns: "DNS",
         w_v_sites: "Lokasi", w_sites_h: "Lokasi", w_sites_sub: "Tiap kantor atau cabang yang agennya lapor ke sini. Angkanya dari scan dan router masing-masing lokasi, selama 24 jam terakhir.",
         w_k_sites_on: "Lokasi yang lapor", w_k_sites_stale: "Nggak lapor", w_k_sites_dev: "Perangkat online", w_k_sites_dev_sub: "scan terakhir tiap lokasi",
         w_c_site: "Lokasi", w_c_lastrep: "Laporan terakhir", w_c_reach: "Router bisa dijangkau", w_c_newdev: "Perangkat baru", w_c_lastdev: "Perangkat di scan terakhir",
@@ -702,6 +724,7 @@ async function load() {
     if (view === "history") loadHistory();
     if (view === "topology") loadTopo();
     if (S.sites) loadSites();
+    if (S.sensors) loadSensors();
     syncNodes(); render();
   } catch (e) { document.getElementById("err").textContent = String(e); }
 }
@@ -787,6 +810,7 @@ function render() {
   if (view === "sites" && (!S.sites || (SITES && !sitesOn()))) setView("overview");
   if (view === "sites") renderSites();
   renderOverview();
+  renderSensors();
   if (view === "devices") renderDevices();
   if (view === "rooms") renderRooms();
   if (view === "path") renderPath();
@@ -1195,6 +1219,35 @@ document.getElementById("pingbtn").onclick = () => {
 };
 document.getElementById("pingmore").onclick = () => { pingMore = !pingMore; renderPing(); };
 
+// ---- sensors ------------------------------------------------------------
+let SENS = null, sensAt = 0;
+async function loadSensors() {
+  if (SENS && Date.now() - sensAt < 30000) return;
+  sensAt = Date.now();
+  try {
+    const r = await fetch("/api/sensors", { cache: "no-store" });
+    if (r.status === 401) return;
+    SENS = await r.json();
+  } catch (e) { SENS = null; }
+  renderSensors();
+}
+const sensStatus = st => `<span class="sst ${esc(st)}">${esc(t("w_sens_" + (["ok", "warn", "down"].includes(st) ? st : "unknown")))}</span>`;
+function sensValue(x) {
+  if (x.status === "down" || x.latency_ms == null) return x.detail && x.status !== "ok" ? esc(x.detail === "slow" ? t("w_sens_slow") : x.detail) : na(t("w_sens_na"));
+  return esc(ms(x.latency_ms));
+}
+function renderSensors() {
+  const box = document.getElementById("sensbox"), list = SENS && SENS.available ? SENS.sensors : [];
+  box.hidden = !list.length;
+  if (!list.length) return;
+  const multi = new Set(list.map(x => x.site)).size > 1;
+  const order = { down: 0, warn: 1, unknown: 2, ok: 3 };
+  document.getElementById("senslist").innerHTML = list.slice().sort((a, b) => (order[a.status] ?? 2) - (order[b.status] ?? 2) || a.name.localeCompare(b.name)).map(x =>
+    `<div class="sens" title="${esc(t("w_sens_k_" + x.kind) + " · " + x.target)}"><i class="sdot ${esc(x.status)}" aria-hidden="true"></i>` +
+    `<span class="nm">${esc((multi ? x.site + " · " : "") + x.name)}</span>${sensStatus(x.status)}<span class="vl">${sensValue(x)}</span></div>`).join("");
+}
+document.getElementById("sensmore").onclick = () => setView("history");
+
 // ---- history ------------------------------------------------------------
 async function loadHistory(force) {
   if (!force && HIST && Date.now() - histAt < 60000 && HIST.hours === histHours && (HIST.site || "") === histSite) return;
@@ -1267,6 +1320,18 @@ function renderHistory() {
     <th><button>${esc(t("w_c_name"))}</button></th><th class="hide-sm"><button>${esc(t("w_c_ip"))}</button></th><th><button>${esc(t("w_c_uptime"))}</button></th>
     <th class="num"><button>${esc(t("w_c_avg"))}</button></th><th class="hide-sm"><button>${esc(t("w_c_last"))}</button></th></tr></thead><tbody>${rows}</tbody></table></div>
     <p class="foot">${esc(t("w_up_note"))}</p>`;
+  const sens = HIST.sensors || [];
+  if (sens.length) {
+    const multi = new Set(sens.map(x => x.site)).size > 1;
+    html += `<div class="intro"><h2 style="font-size:15px">${esc(t("w_sens_h"))}</h2></div><div class="tablewrap"><table><thead><tr>
+      <th><button>${esc(t("w_c_name"))}</button></th><th class="hide-sm"><button>${esc(t("w_sens_c_target"))}</button></th><th><button>${esc(t("w_sens_c_status"))}</button></th>
+      <th><button>${esc(t("w_sens_c_up"))}</button></th><th class="num"><button>${esc(t("w_sens_c_avg"))}</button></th><th class="hide-sm"><button>${esc(t("w_sens_c_last"))}</button></th></tr></thead><tbody>` +
+      sens.map(x => `<tr><td><div class="cell"><i class="sdot ${esc(x.status)}" aria-hidden="true"></i><span>${esc((multi ? x.site + " · " : "") + x.name)}</span></div></td>
+        <td class="mono hide-sm">${esc(t("w_sens_k_" + x.kind))} · ${esc(x.target)}</td><td>${sensStatus(x.status)}</td>
+        <td><div style="display:flex;align-items:center;gap:10px"><div class="bar100 ${x.uptime != null && x.uptime < 99 ? "w" : ""}"><i style="width:${Math.max(0, Math.min(100, x.uptime || 0))}%"></i></div><span class="mono">${x.uptime != null ? x.uptime + "%" : "-"}</span></div></td>
+        <td class="num">${x.avg_ms != null ? esc(ms(x.avg_ms)) : na(t("w_sens_na"))}</td><td class="mono hide-sm">${x.at ? esc(fmtDate(x.at)) : "-"}</td></tr>`).join("") +
+      `</tbody></table></div><p class="foot">${esc(t("w_sens_note"))}</p>`;
+  }
   box.innerHTML = html;
   box.querySelectorAll("th button").forEach(b => b.tabIndex = -1);
   bindOpen(box, "tbody tr[data-ip]");

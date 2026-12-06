@@ -387,6 +387,7 @@ def cmd_web(args, t: T) -> int:
         ping=_pingwatch(args),
         topology_fn=topo_fn,
         topology_note=topo_note,
+        sensors_fn=_sensors_source(args),
     )
     try:
         if args.lan:
@@ -450,6 +451,43 @@ def _topology_source(args):
         )
 
     return read, ""
+
+
+def _sensors_source(args):
+    """What the dashboard's Sensors card reads: each sensor's latest check from the monitor's history file (read per
+    request, only if the file exists), or made-up checks in --demo. None when there's no history file to read."""
+    if args.demo:
+        from .demo import demo_db
+
+        cache: dict = {}
+
+        def demo() -> list[dict]:
+            if "rows" not in cache or time.time() - cache["at"] > 300:
+                hist = demo_db(args.lang, hours=24)
+                cache["rows"], cache["at"] = hist.latest_sensors(), time.time()
+                hist.close()
+            return cache["rows"]
+
+        return demo
+    from . import config as cfgmod
+    from .history import History
+
+    try:
+        cfg = cfgmod.load(cfgmod.default_path()) if cfgmod.default_path().exists() else cfgmod.MonitorConfig()
+    except cfgmod.ConfigError:
+        cfg = cfgmod.MonitorConfig()
+    db = cfg.history_file()
+
+    def read() -> list[dict] | None:
+        if not db.exists():
+            return None
+        hist = History(db)
+        try:
+            return hist.latest_sensors()
+        finally:
+            hist.close()
+
+    return read
 
 
 def _pingwatch(args):
@@ -708,6 +746,12 @@ def cmd_monitor(args, t: T) -> int:
             except (OSError, ValueError):
                 raise SystemExit(t("agent_bad_ca", path=cfg.central_ca)) from None
     mon = Monitor(cfg, scan, hist, channels, known=lambda: store.known, log=log, demo=args.demo, reporter=reporter)
+    if args.demo:
+        from .demo import demo_check, demo_sensors
+
+        mon.check = demo_check()  # demo sensors never touch the network
+        if not cfg.sensors:
+            cfg.sensors = demo_sensors(cfg.language)
     names = ", ".join(c.name for c in channels) or t("mon_no_channels")
     print(t("mon_started", site=cfg.site.name, net=cfg.site.network or "-", secs=cfg.interval, channels=names))
     if args.demo:

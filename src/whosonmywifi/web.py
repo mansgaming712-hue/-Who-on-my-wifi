@@ -56,6 +56,7 @@ class Dashboard:
         ping: PingWatch | None = None,
         topology_fn: Callable[[], list[dict]] | None = None,
         topology_note: str = "",
+        sensors_fn: Callable[[], list[dict] | None] | None = None,
     ):
         self.scan_fn = scan_fn
         self.store = store
@@ -90,6 +91,8 @@ class Dashboard:
         # topology_note says why it's off ("not_configured", "no_community", "config_error") when topology_fn is None.
         self.topology_fn = topology_fn
         self.topology_note = topology_note
+        # Sensors card: each sensor's latest check, read from the monitor's history. None = no history file.
+        self.sensors_fn = sensors_fn
         self.topo_switches: list[dict] | None = None
         self.topo_at = 0.0
         self.topo_error = ""
@@ -220,6 +223,7 @@ class Dashboard:
             "rooms": self.rooms(),
             "history": self.history_fn is not None,
             "sites": self.sites_fn is not None,
+            "sensors": self.sensors_fn is not None,
             "path": self.path,
             "tracing": self.tracing,
             "can_trace": self.path_fn is not None,
@@ -322,8 +326,11 @@ def make_handler(dash: Dashboard):
                         "strings": pre,
                     }
                 )
-            if path in ("/api/state", "/api/report.svg", "/api/history", "/api/sites", "/api/topology") and not self._allowed():
+            if path in ("/api/state", "/api/report.svg", "/api/history", "/api/sites", "/api/topology", "/api/sensors") and not self._allowed():  # fmt: skip
                 return self._json({"ok": False, "error": "login"}, 401)
+            if path == "/api/sensors":
+                rows = dash.sensors_fn() if dash.sensors_fn else None
+                return self._json({"available": rows is not None, "sensors": rows or []})
             if path == "/api/state":
                 return self._json(dash.state())
             if path == "/api/topology":
