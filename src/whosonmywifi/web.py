@@ -31,6 +31,7 @@ from .store import Store
 ALLOWED_HOSTS = ("127.0.0.1", "localhost")
 PRESETS = ("home", "kos", "office")
 TRACE_GAP = 20.0
+TOPOLOGY_GAP = 30.0  # the Topology view reads the switches at most this often
 MAX_HISTORY_HOURS = 24 * 31
 COOKIE = "wifiwho_sid"
 # A TLS handshake or a request that stalls longer than this frees its thread (only matters when open to the LAN).
@@ -53,6 +54,8 @@ class Dashboard:
         preset: str = "home",
         extra_rooms: tuple[str, ...] = (),
         ping: PingWatch | None = None,
+        topology_fn: Callable[[], list[dict]] | None = None,
+        topology_note: str = "",
     ):
         self.scan_fn = scan_fn
         self.store = store
@@ -83,6 +86,15 @@ class Dashboard:
         # Live ping in the Path view: a fixed list of services, one round per call to /api/ping, at most once a second.
         self.ping = ping
         self.extra_rooms = extra_rooms
+        # Topology view: reads the configured switches (read-only SNMP) when asked, at most every 30 s, one at a time.
+        # topology_note says why it's off ("not_configured", "no_community", "config_error") when topology_fn is None.
+        self.topology_fn = topology_fn
+        self.topology_note = topology_note
+        self.topo_switches: list[dict] | None = None
+        self.topo_at = 0.0
+        self.topo_error = ""
+        self.topo_reading = False
+        self._last_topo = 0.0
         # Set by lan_server(): the LAN address the dashboard answers on, and HTTPS on (cookies get "Secure").
         self.hosts: tuple[str, ...] = ALLOWED_HOSTS
         self.secure = False
@@ -144,6 +156,44 @@ class Dashboard:
 
         threading.Thread(target=run, daemon=True).start()
         return True
+
+    def read_topology(self) -> bool:
+        """Read the switches in the background. False when not configured, already reading, or read under 30 s ago."""
+        if self.topology_fn is None:
+            return False
+        with self.lock:
+            if self.topo_reading or time.time() - self._last_topo < TOPOLOGY_GAP:
+                return False
+            self.topo_reading, self._last_topo = True, time.time()
+        fn = self.topology_fn
+
+        def run() -> None:
+            try:
+                self.topo_switches, self.topo_error = fn(), ""
+                self.topo_at = time.time()
+            except Exception:
+                self.topo_error = "failed"
+            finally:
+                self.topo_reading = False
+
+        threading.Thread(target=run, daemon=True).start()
+        return True
+
+    def topology(self) -> dict:
+        from .topology import build
+
+        res = self.result.to_dict() if self.result else None
+        graph = None
+        if self.topo_switches is not None:
+            graph = build(self.topo_switches, res, demo=bool(res and res.get("demo")))
+        return {
+            "available": self.topology_fn is not None,
+            "reason": "" if self.topology_fn is not None else self.topology_note,
+            "reading": self.topo_reading,
+            "at": self.topo_at or None,
+            "error": self.topo_error,
+            "graph": graph,
+        }
 
     def rooms(self) -> list[str]:
         names = set(self.extra_rooms)
@@ -272,10 +322,12 @@ def make_handler(dash: Dashboard):
                         "strings": pre,
                     }
                 )
-            if path in ("/api/state", "/api/report.svg", "/api/history", "/api/sites") and not self._allowed():
+            if path in ("/api/state", "/api/report.svg", "/api/history", "/api/sites", "/api/topology") and not self._allowed():
                 return self._json({"ok": False, "error": "login"}, 401)
             if path == "/api/state":
                 return self._json(dash.state())
+            if path == "/api/topology":
+                return self._json(dash.topology())
             if path in ("/api/history", "/api/sites"):
                 hours, site = 24, ""
                 for part in self.path.partition("?")[2].split("&"):
@@ -324,7 +376,9 @@ def make_handler(dash: Dashboard):
                     dash.sessions.end(self._sid())
                     audit("logout", s.user, self._client())
                 return self._json({"ok": True}, extra={"Set-Cookie": self._cookie("", 0)})
-            if path in ("/api/scan", "/api/known", "/api/path", "/api/ping", "/api/room") and not self._allowed("viewer"):
+            if path in ("/api/scan", "/api/known", "/api/path", "/api/ping", "/api/room", "/api/topology") and not self._allowed(
+                "viewer"
+            ):
                 return self._json({"ok": False, "error": "login"}, 401)
             if path == "/api/scan":
                 dash.trigger()
@@ -335,6 +389,11 @@ def make_handler(dash: Dashboard):
                 started = dash.trace()
                 if started and dash.users is not None:
                     audit("path_traced", self._who(), self._client())
+                return self._json({"ok": started, "error": "" if started else "busy"}, 200 if started else 429)
+            if path == "/api/topology":
+                started = dash.read_topology()
+                if started and dash.users is not None:
+                    audit("topology_read", self._who(), self._client())
                 return self._json({"ok": started, "error": "" if started else "busy"}, 200 if started else 429)
             if path == "/api/ping":
                 return self._ping(body)

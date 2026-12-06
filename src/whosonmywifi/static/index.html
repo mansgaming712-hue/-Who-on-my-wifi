@@ -125,6 +125,32 @@
   .sites td .net { display: block; font: 11px var(--mono); color: var(--faint); }
   .only-sm { display: none; }
   .empty { padding: 18px 14px; color: var(--muted); }
+  /* topology */
+  .topo { overflow: auto; border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); -webkit-overflow-scrolling: touch; }
+  .topo svg { display: block; }
+  .topo .ln { fill: none; stroke: var(--line-2); stroke-width: 1.4; }
+  .topo .ln.fdb { stroke-dasharray: 3 3; }
+  .topo .pl { fill: var(--faint); font: 10px var(--mono); }
+  .topo .tn { cursor: pointer; outline: none; }
+  .topo .tn rect.bx { fill: var(--raise); stroke-width: 1.6; }
+  .topo .tn text.l { fill: var(--text); font: 600 12px var(--sans); }
+  .topo .tn text.s { fill: var(--muted); font: 10.5px var(--mono); }
+  .topo .tn .g { color: var(--muted); }
+  .topo .st-ok rect.bx { stroke: var(--accent); } .topo .st-ok .g { color: var(--accent); }
+  .topo .st-warn rect.bx { stroke: var(--warn); } .topo .st-warn .g { color: var(--warn); }
+  .topo .st-down rect.bx { stroke: var(--alert); } .topo .st-down .g { color: var(--alert); }
+  .topo .st-unknown rect.bx { stroke: var(--faint); stroke-dasharray: 4 3; }
+  .topo .tn:hover rect.bx, .topo .tn:focus-visible rect.bx { stroke-width: 2.6; }
+  .topo .tn.sel rect.bx { stroke-width: 3; fill: var(--line); }
+  .tlegend { display: flex; flex-wrap: wrap; gap: 14px; margin: 0 0 10px; color: var(--muted); font-size: 12px; }
+  .tlegend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; border: 2px solid; }
+  .tlegend .ok { border-color: var(--accent); } .tlegend .warn { border-color: var(--warn); } .tlegend .down { border-color: var(--alert); }
+  .tlegend .unknown { border-color: var(--faint); border-style: dashed; }
+  #topodetail .card { border: 1px solid var(--line); border-radius: var(--r); padding: 14px 16px; margin-top: 14px; background: var(--surface); }
+  #topodetail h3 { margin: 0 0 6px; font-size: 15px; display: flex; gap: 8px; align-items: center; }
+  #topodetail dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; margin: 10px 0 0; font-size: 13px; }
+  #topodetail dt { color: var(--muted); } #topodetail dd { margin: 0; font-family: var(--mono); overflow-wrap: anywhere; }
+  #topodetail ul { margin: 8px 0 0; padding-left: 18px; font-size: 13px; }
   .emptybox { border: 1px dashed var(--line-2); border-radius: var(--r); padding: 22px; color: var(--muted); }
   .emptybox h3 { margin: 0 0 6px; color: var(--text); font-size: 15px; }
   .emptybox code, .foot code, .intro code { font: 12px var(--mono); color: var(--text); background: var(--raise); padding: 1px 5px; border-radius: 4px; }
@@ -333,6 +359,7 @@
     <button role="tab" data-view="devices" data-t="w_v_devices"></button>
     <button role="tab" data-view="rooms" data-t="w_v_rooms" hidden></button>
     <button role="tab" data-view="path" data-t="w_v_path"></button>
+    <button role="tab" data-view="topology" data-t="w_v_topology"></button>
     <button role="tab" data-view="history" data-t="w_v_history"></button>
   </nav>
   <div class="spacer"></div>
@@ -405,6 +432,14 @@
     </div>
     <div id="pathrest"></div>
   </section>
+  <section class="view page" id="v-topology" role="tabpanel" hidden>
+    <div class="intro row"><div><h2 data-t="w_topo_h"></h2><p data-t="w_topo_sub"></p></div>
+      <button id="topobtn"><span data-t="w_topo_read"></span></button></div>
+    <div id="topolegend" class="tlegend"></div>
+    <div id="topoview" class="topo"></div>
+    <div id="topodetail"></div>
+    <p class="foot" id="toponote"></p>
+  </section>
   <section class="view page" id="v-sites" role="tabpanel" hidden>
     <div class="intro row"><div><h2 data-t="w_sites_h"></h2><p data-t="w_sites_sub"></p></div></div>
     <div id="sitesview"></div>
@@ -444,6 +479,22 @@ const WEB = {
         w_signin_note: "Accounts are kept on this computer only. An admin adds them with", w_logout: "Sign out",
         w_admin: "admin", w_viewer: "viewer", w_viewer_only: "Only an admin can name devices.", w_session_over: "Signed out. Please sign in again.",
         w_v_overview: "Overview", w_v_devices: "Devices", w_v_rooms: "Rooms", w_v_path: "Path", w_v_history: "History", w_more: "More",
+        w_v_topology: "Topology", w_topo_h: "Topology",
+        w_topo_sub: "Your router, switches and what's on each port, from the switches' own LLDP and MAC tables over read-only SNMP. Read when you open this view or press Read again, at most every 30 s.",
+        w_topo_read: "Read again", w_topo_reading: "Reading the switches…", w_topo_busy: "Read less than 30 s ago or still reading. Try again in a moment.",
+        w_topo_nc: "No switches set up yet. Add them to monitor.ini, for example [snmp] switches = 192.168.1.2, set WHOSONMYWIFI_SNMP_COMMUNITY, and restart the dashboard. Only SNMP v2c Get and GetBulk are sent; nothing on a switch is changed.",
+        w_topo_nocomm: "Switches are listed in monitor.ini, but WHOSONMYWIFI_SNMP_COMMUNITY isn't set. Set it in the environment and restart the dashboard.",
+        w_topo_cfgerr: "monitor.ini has an error, so the switches can't be read. Run wifiwho history to see what's wrong, fix it, then restart the dashboard.",
+        w_topo_failed: "Reading the switches failed. The dashboard's terminal may say why.", w_topo_none: "Nothing to draw yet.",
+        w_topo_at: "Read at {t} · {n} switch(es). Links come from LLDP; devices from each switch's MAC table and the last scan.",
+        w_topo_st_ok: "Online", w_topo_st_warn: "New device", w_topo_st_down: "Not answering", w_topo_st_unknown: "Not read",
+        w_topo_k_router: "Router", w_topo_k_switch: "Switch", w_topo_k_neighbour: "LLDP neighbour", w_topo_k_device: "Device", w_topo_k_group: "{n} devices",
+        w_topo_e_timeout: "{ip}: timed out.", w_topo_e_noanswer: "{ip} didn't answer: wrong community, SNMP off, or a firewall.", w_topo_e_error: "{ip}: the answer couldn't be read.",
+        w_topo_nb_note: "Seen through LLDP but not read: it doesn't announce a management address in this site's network, or reading it is switched off.",
+        w_topo_dev_unknown: "In a switch's MAC table, but not in the last scan.", w_topo_links: "Connections", w_topo_uptime: "Up {d} d {h} h", w_topo_uptime_l: "Uptime",
+        w_topo_ports: "Ports with devices", w_topo_desc: "Description", w_topo_mgmt: "Management address", w_topo_chassis: "Chassis ID",
+        w_topo_members: "Devices behind this port", w_topo_via_lldp: "LLDP", w_topo_via_fdb: "MAC table", w_topo_pick: "Tap a box for details.",
+        w_topo_open_dev: "Open device details", w_topo_unnamed: "(no name)",
         w_theme_auto: "Theme: same as your system", w_theme_light: "Theme: light", w_theme_dark: "Theme: dark",
         w_k_devices: "Online now", w_k_unknown: "Who's this?", w_k_new: "New", w_k_ping: "Router ping", w_k_traffic: "Traffic now",
         w_na_ping: "didn't answer ping", w_na_traffic: "needs a router plugin",
@@ -496,6 +547,22 @@ const WEB = {
         w_signin_note: "Akun cuma disimpan di komputer ini. Admin menambahkannya dengan", w_logout: "Keluar",
         w_admin: "admin", w_viewer: "viewer", w_viewer_only: "Cuma admin yang bisa kasih nama perangkat.", w_session_over: "Kamu sudah keluar. Silakan masuk lagi.",
         w_v_overview: "Ringkasan", w_v_devices: "Perangkat", w_v_rooms: "Kamar", w_v_path: "Jalur", w_v_history: "Riwayat", w_more: "Lainnya",
+        w_v_topology: "Topologi", w_topo_h: "Topologi",
+        w_topo_sub: "Router, switch dan apa yang ada di tiap port, dari tabel LLDP dan MAC milik switch sendiri lewat SNMP yang cuma baca. Dibaca waktu kamu buka tampilan ini atau tekan Baca ulang, paling sering tiap 30 detik.",
+        w_topo_read: "Baca ulang", w_topo_reading: "Membaca switch…", w_topo_busy: "Baru dibaca kurang dari 30 detik lalu atau masih membaca. Coba lagi sebentar.",
+        w_topo_nc: "Belum ada switch yang diatur. Tambahkan di monitor.ini, misalnya [snmp] switches = 192.168.1.2, isi WHOSONMYWIFI_SNMP_COMMUNITY, lalu jalankan ulang dashboard. Cuma SNMP v2c Get dan GetBulk yang dikirim; nggak ada yang diubah di switch.",
+        w_topo_nocomm: "Switch sudah ada di monitor.ini, tapi WHOSONMYWIFI_SNMP_COMMUNITY belum diisi. Isi di environment lalu jalankan ulang dashboard.",
+        w_topo_cfgerr: "monitor.ini ada yang salah, jadi switch nggak bisa dibaca. Jalankan wifiwho history untuk lihat salahnya, betulkan, lalu jalankan ulang dashboard.",
+        w_topo_failed: "Gagal membaca switch. Terminal dashboard mungkin kasih tahu sebabnya.", w_topo_none: "Belum ada yang bisa digambar.",
+        w_topo_at: "Dibaca jam {t} · {n} switch. Sambungan dari LLDP; perangkat dari tabel MAC tiap switch dan scan terakhir.",
+        w_topo_st_ok: "Online", w_topo_st_warn: "Perangkat baru", w_topo_st_down: "Nggak menjawab", w_topo_st_unknown: "Nggak dibaca",
+        w_topo_k_router: "Router", w_topo_k_switch: "Switch", w_topo_k_neighbour: "Tetangga LLDP", w_topo_k_device: "Perangkat", w_topo_k_group: "{n} perangkat",
+        w_topo_e_timeout: "{ip}: waktu habis.", w_topo_e_noanswer: "{ip} nggak menjawab: community salah, SNMP mati, atau firewall.", w_topo_e_error: "{ip}: jawabannya nggak bisa dibaca.",
+        w_topo_nb_note: "Kelihatan lewat LLDP tapi nggak dibaca: alamat manajemennya nggak diumumkan di jaringan lokasi ini, atau membaca tetangga dimatikan.",
+        w_topo_dev_unknown: "Ada di tabel MAC switch, tapi nggak ada di scan terakhir.", w_topo_links: "Sambungan", w_topo_uptime: "Nyala {d} hari {h} jam", w_topo_uptime_l: "Lama nyala",
+        w_topo_ports: "Port berisi perangkat", w_topo_desc: "Deskripsi", w_topo_mgmt: "Alamat manajemen", w_topo_chassis: "Chassis ID",
+        w_topo_members: "Perangkat di balik port ini", w_topo_via_lldp: "LLDP", w_topo_via_fdb: "tabel MAC", w_topo_pick: "Ketuk kotak untuk detail.",
+        w_topo_open_dev: "Buka detail perangkat", w_topo_unnamed: "(tanpa nama)",
         w_theme_auto: "Tema: ikut sistem", w_theme_light: "Tema: terang", w_theme_dark: "Tema: gelap",
         w_k_devices: "Online sekarang", w_k_unknown: "Siapa nih?", w_k_new: "Baru", w_k_ping: "Ping router", w_k_traffic: "Pemakaian sekarang",
         w_na_ping: "nggak jawab ping", w_na_traffic: "butuh plugin router",
@@ -568,6 +635,8 @@ const GLYPH = {
   printer: "M6.5 9V3h11v6" + rr(2.5, 9, 19, 8, 1.5) + "M6.5 14h11v7h-11z",
   console: rr(2.5, 7.5, 19, 10, 5) + "M6.5 12.5h4M8.5 10.5v4M15.5 11.5h.01M17.5 13.5h.01",
   nas: rr(4.5, 3, 15, 8, 1.5) + rr(4.5, 13, 15, 8, 1.5) + "M8 7h.01M8 17h.01M12 7h4M12 17h4",
+  switch: rr(2.5, 8, 19, 8, 1.5) + "M6 12h.01M9 12h.01M12 12h.01M15 12h.01M18 12h.01",
+  group: ci(7, 9, 2.5) + ci(17, 9, 2.5) + ci(12, 7, 2.5) + "M3 19a4 4 0 0 1 8 0M13 19a4 4 0 0 1 8 0M8 16a4 4 0 0 1 8 0",
   unknown: ci(12, 12, 9) + "M9.6 9.4a2.5 2.5 0 1 1 3.4 2.4c-.6.3-1 .8-1 1.5v.7M12 17h.01",
 };
 const PATHS = {};
@@ -631,6 +700,7 @@ async function load() {
       if (!location.hash) { if (S.sites) setView("sites"); else if (S.preset === "kos") setView("rooms"); }
     }
     if (view === "history") loadHistory();
+    if (view === "topology") loadTopo();
     if (S.sites) loadSites();
     syncNodes(); render();
   } catch (e) { document.getElementById("err").textContent = String(e); }
@@ -685,7 +755,7 @@ document.getElementById("logout").onclick = async () => {
   showLogin("");
 };
 function devices() { return S && S.result ? S.result.devices : []; }
-const VIEWS = ["sites", "overview", "devices", "rooms", "path", "history"];
+const VIEWS = ["sites", "overview", "devices", "rooms", "path", "topology", "history"];
 let view = "overview", devFilter = "all", sortKey = "", sortDir = 1, HIST = null, histHours = 24, histAt = 0;
 let SITES = null, sitesAt = 0, histSite = "";
 const STALE = 1800;
@@ -720,6 +790,7 @@ function render() {
   if (view === "devices") renderDevices();
   if (view === "rooms") renderRooms();
   if (view === "path") renderPath();
+  if (view === "topology") renderTopo();
   if (view === "history") renderHistory();
   renderDetail();
 }
@@ -900,6 +971,149 @@ function renderPath() {
   renderPing();
   document.getElementById("pathnote").textContent = P && P.hops && P.hops.length ? t("w_traced_at", { t: fmtTime(P.at), tool: P.tool }) + (P.demo ? " " + t("w_demo") + "." : "") : "";
 }
+// ---- topology -------------------------------------------------------------
+// Switches are read (read-only SNMP) only when this view is open: the first time automatically, then with Read again.
+let TOPO = null, topoAt = 0, topoAsked = false, topoSel = "";
+const TOPO_KIND = { router: 0, switch: 1, neighbour: 2, group: 3, device: 4 };
+async function loadTopo(force) {
+  if (!force && TOPO && Date.now() - topoAt < 4000) return;
+  topoAt = Date.now();
+  try {
+    const r = await fetch("/api/topology", { cache: "no-store" });
+    if (r.status === 401) { showLogin(t("w_session_over")); return; }
+    TOPO = await r.json();
+  } catch (e) { TOPO = { available: false, reason: "w_topo_failed" }; }
+  if (TOPO.available && !TOPO.graph && !TOPO.reading && !TOPO.error && !topoAsked) {
+    topoAsked = true;
+    await post("/api/topology");
+    setTimeout(() => loadTopo(true), 700);
+  }
+  render();
+}
+function topoLabel(n) {
+  if (n.kind === "group") return t("w_topo_k_group", { n: n.label });
+  if (n.label) return n.label;
+  if (n.kind === "router") return t("w_topo_k_router");
+  return n.ip || n.mac || t("w_topo_unnamed");
+}
+function topoLayout(g) {
+  const byId = {}, adj = {};
+  for (const n of g.nodes) { byId[n.id] = n; adj[n.id] = []; }
+  for (const l of g.links) if (byId[l.from] && byId[l.to]) { adj[l.from].push(l.to); adj[l.to].push(l.from); }
+  const order = (a, b) => (TOPO_KIND[byId[a].kind] - TOPO_KIND[byId[b].kind]) || topoLabel(byId[a]).localeCompare(topoLabel(byId[b]));
+  const kids = {}, depth = {}, seen = new Set(), roots = [];
+  for (const r of [g.root, ...g.nodes.map(n => n.id).sort(order)]) {
+    if (!r || !byId[r] || seen.has(r)) continue;
+    roots.push(r); seen.add(r); depth[r] = 0;
+    const q = [r];
+    while (q.length) {
+      const id = q.shift(); kids[id] = [];
+      for (const to of adj[id].slice().sort(order)) if (!seen.has(to)) { seen.add(to); depth[to] = depth[id] + 1; kids[id].push(to); q.push(to); }
+    }
+  }
+  const pos = {}; let row = 0;
+  const place = id => {
+    const ch = kids[id] || [];
+    if (!ch.length) { pos[id] = { x: depth[id], y: row++ }; return; }
+    ch.forEach(place);
+    pos[id] = { x: depth[id], y: (pos[ch[0]].y + pos[ch[ch.length - 1]].y) / 2 };
+  };
+  roots.forEach(r => { place(r); row += 0.5; });
+  return { byId, pos, rows: Math.max(1, row - 0.5), cols: Math.max(0, ...Object.values(depth)) + 1 };
+}
+function renderTopo() {
+  const box = document.getElementById("topoview"), note = document.getElementById("toponote"), det = document.getElementById("topodetail");
+  const btn = document.getElementById("topobtn"), legend = document.getElementById("topolegend");
+  btn.hidden = !(TOPO && TOPO.available);
+  btn.disabled = !!(TOPO && TOPO.reading);
+  btn.querySelector("span").textContent = TOPO && TOPO.reading ? t("w_topo_reading") : t("w_topo_read");
+  legend.innerHTML = ["ok", "warn", "down", "unknown"].map(k => `<span><i class="${k}"></i>${esc(t("w_topo_st_" + k))}</span>`).join("");
+  if (!TOPO) { box.innerHTML = ""; det.innerHTML = ""; note.textContent = ""; return; }
+  if (!TOPO.available) {
+    const key = { not_configured: "w_topo_nc", no_community: "w_topo_nocomm", config_error: "w_topo_cfgerr" }[TOPO.reason] || "w_topo_failed";
+    box.innerHTML = `<div class="emptybox">${esc(t(key))}</div>`; box.style.border = "0";
+    legend.hidden = true; det.innerHTML = ""; note.textContent = ""; return;
+  }
+  legend.hidden = false; box.style.border = "";
+  const g = TOPO.graph;
+  if (!g || !g.nodes.length) {
+    box.innerHTML = `<div class="emptybox">${esc(t(TOPO.error ? "w_topo_failed" : TOPO.reading ? "w_topo_reading" : "w_topo_none"))}</div>`; box.style.border = "0";
+    det.innerHTML = ""; note.textContent = ""; return;
+  }
+  const L = topoLayout(g), CW = 200, RH = 50, BW = 158, BH = 36, PAD = 12;
+  const W = L.cols * CW + PAD, H = L.rows * RH + PAD * 2;
+  const at = id => ({ x: PAD + L.pos[id].x * CW, y: PAD + L.pos[id].y * RH });
+  let svg = "";
+  for (const l of g.links) {
+    if (!L.pos[l.from] || !L.pos[l.to]) continue;
+    let a = l.from, b = l.to, pa = l.from_port, pb = l.to_port;
+    if (L.pos[a].x > L.pos[b].x) { [a, b] = [b, a]; [pa, pb] = [pb, pa]; }
+    const p = at(a), q = at(b), x1 = p.x + BW, y1 = p.y + BH / 2, x2 = q.x, y2 = q.y + BH / 2, mx = (x1 + x2) / 2;
+    svg += `<path class="ln ${l.via === "fdb" ? "fdb" : ""}" d="M${x1} ${y1}C${mx} ${y1} ${mx} ${y2} ${x2} ${y2}"/>`;
+    if (pa) svg += `<text class="pl" x="${x1 + 4}" y="${y1 - 4}">${esc(pa.slice(0, 12))}</text>`;
+    if (pb) svg += `<text class="pl" x="${x2 - 4}" y="${y2 - 4}" text-anchor="end">${esc(pb.slice(0, 12))}</text>`;
+  }
+  for (const n of g.nodes) {
+    if (!L.pos[n.id]) continue;
+    const p = at(n.id), lab = topoLabel(n), sub = n.kind === "group" ? "" : (n.ip || n.mac || "");
+    const glyph = n.kind === "device" ? n.type : n.kind === "neighbour" ? "ap" : n.kind;
+    svg += `<g class="tn st-${esc(n.status)} ${topoSel === n.id ? "sel" : ""}" data-id="${esc(n.id)}" tabindex="0" role="button"
+      aria-label="${esc(lab + ", " + t("w_topo_st_" + n.status))}" transform="translate(${p.x} ${p.y})">
+      <rect class="bx" width="${BW}" height="${BH}" rx="7"/>
+      <g class="g" transform="translate(7 8) scale(.84)"><path d="${GLYPH[glyph] || GLYPH.unknown}" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></g>
+      <text class="l" x="34" y="${sub ? 15 : 22}">${esc(lab.length > 18 ? lab.slice(0, 17) + "…" : lab)}</text>
+      ${sub ? `<text class="s" x="34" y="28">${esc(sub)}</text>` : ""}</g>`;
+  }
+  box.innerHTML = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(t("w_topo_h"))}">${svg}</svg>`;
+  box.querySelectorAll(".tn").forEach(el => {
+    el.onclick = () => topoPick(el.dataset.id, el);
+    el.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); topoPick(el.dataset.id, el); } };
+  });
+  det.innerHTML = topoDetail(g, L.byId);
+  const devBtn = det.querySelector("[data-open]");
+  if (devBtn) devBtn.onclick = () => select(devBtn.dataset.open, devBtn);
+  const errs = g.switches.filter(s => !s.ok).map(s => t("w_topo_e_" + (s.error || "error"), { ip: s.name ? `${s.name} (${s.host})` : s.host }));
+  note.textContent = [TOPO.at ? t("w_topo_at", { t: fmtTime(TOPO.at), n: g.switches.length }) : "", ...errs, g.demo ? t("w_demo") + "." : ""].filter(Boolean).join(" ");
+}
+function topoPick(id, el) {
+  topoSel = topoSel === id ? "" : id;
+  renderTopo();
+  const again = document.querySelector(`#topoview .tn[data-id="${CSS.escape(id)}"]`);
+  if (again) again.focus();
+}
+function topoDetail(g, byId) {
+  const n = byId[topoSel];
+  if (!n) return `<p class="foot">${esc(t("w_topo_pick"))}</p>`;
+  const row = (k, v) => v || v === 0 ? `<dt>${esc(t(k))}</dt><dd>${esc(v)}</dd>` : "";
+  const d = n.detail || {};
+  let body = `<dl>${row("col_ip", n.ip)}${row("w_mac", n.kind === "neighbour" ? "" : n.mac)}`;
+  if (n.kind === "switch") {
+    body += row("w_topo_desc", d.description);
+    if (d.uptime_s != null) body += row("w_topo_uptime_l", t("w_topo_uptime", { d: Math.floor(d.uptime_s / 86400), h: Math.floor(d.uptime_s % 86400 / 3600) }));
+    if (n.status === "ok") body += row("w_topo_ports", String(d.ports));
+  }
+  if (n.kind === "neighbour") body += row("w_topo_mgmt", n.ip) + row("w_topo_chassis", n.mac);
+  body += `</dl>`;
+  if (n.kind === "switch" && d.error) body += `<p class="foot">${esc(t("w_topo_e_" + d.error, { ip: n.ip }))}</p>`;
+  if (n.kind === "neighbour") body += `<p class="foot">${esc(t("w_topo_nb_note"))}</p>`;
+  if (n.kind === "device" && n.status === "unknown") body += `<p class="foot">${esc(t("w_topo_dev_unknown"))}</p>`;
+  if (n.kind === "group") body += `<p class="foot">${esc(t("w_topo_members"))}</p><ul>${(d.members || []).map(m => `<li>${esc(m.name || m.ip || m.mac)}${m.ip && m.name ? ` <span class="na">${esc(m.ip)}</span>` : ""}</li>`).join("")}</ul>`;
+  const links = g.links.filter(l => l.from === n.id || l.to === n.id).map(l => {
+    const other = byId[l.from === n.id ? l.to : l.from], mine = l.from === n.id ? l.from_port : l.to_port, theirs = l.from === n.id ? l.to_port : l.from_port;
+    return `<li>${esc(mine || "–")} ↔ ${esc(topoLabel(other))}${theirs ? " " + esc(theirs) : ""} <span class="na">(${esc(t(l.via === "fdb" ? "w_topo_via_fdb" : "w_topo_via_lldp"))})</span></li>`;
+  });
+  if (links.length) body += `<p class="foot">${esc(t("w_topo_links"))}</p><ul>${links.join("")}</ul>`;
+  const inScan = n.kind === "device" && n.ip && devices().some(x => x.ip === n.ip);
+  const glyph = n.kind === "device" ? n.type : n.kind === "neighbour" ? "ap" : n.kind;
+  return `<div class="card"><h3>${svgGlyph(glyph, 20)}<span>${esc(topoLabel(n))}</span></h3>
+    <span class="na">${esc(t("w_topo_k_" + n.kind, { n: n.label }))} · ${esc(t("w_topo_st_" + n.status))}</span>${body}
+    ${inScan ? `<button data-open="${esc(n.ip)}" style="margin-top:10px">${esc(t("w_topo_open_dev"))}</button>` : ""}</div>`;
+}
+document.getElementById("topobtn").onclick = async () => {
+  const r = await post("/api/topology");
+  if (r.status === 429) document.getElementById("toponote").textContent = t("w_topo_busy");
+  setTimeout(() => loadTopo(true), 500);
+};
 document.getElementById("tracebtn").onclick = async () => {
   const r = await post("/api/path");
   if (r.status === 429) document.getElementById("pathnote").textContent = t("w_path_busy");
@@ -1406,6 +1620,7 @@ function setView(v, focusTab) {
   });
   if (location.hash.slice(1) !== v) history.replaceState(null, "", v === "overview" ? location.pathname : "#" + v);
   if (v === "history") loadHistory();
+  if (v === "topology") loadTopo(true);
   render();
 }
 document.querySelectorAll("#tabs button").forEach(b => {

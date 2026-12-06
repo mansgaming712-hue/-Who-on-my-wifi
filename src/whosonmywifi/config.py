@@ -102,6 +102,15 @@ url =
 # Only if the server uses your own certificate authority: its certificate file (PEM).
 ca =
 
+[snmp]
+# Optional, read-only (SNMP v2c Get/GetBulk only): switches drawn in the dashboard's Topology view.
+# Community string: WHOSONMYWIFI_SNMP_COMMUNITY. Comma-separated private IPv4 addresses.
+switches =
+# Also read LLDP neighbours that announce a management address inside [site] network or the /24 of a switch above.
+follow_lldp = yes
+# Stop after this many switches in one read.
+max_switches = 16
+
 [history]
 # Where scan history is kept (SQLite). Empty = history.db in the app's config folder.
 path =
@@ -152,6 +161,13 @@ class RouterConfig:
 
 
 @dataclass
+class SnmpConfig:
+    switches: list[str] = field(default_factory=list)
+    follow_lldp: bool = True
+    max_switches: int = 16
+
+
+@dataclass
 class MonitorConfig:
     path: Path | None = None
     site: SiteConfig = field(default_factory=SiteConfig)
@@ -172,6 +188,7 @@ class MonitorConfig:
     central_url: str = ""
     central_ca: str = ""
     syslog: SyslogConfig = field(default_factory=SyslogConfig)
+    snmp: SnmpConfig = field(default_factory=SnmpConfig)
 
     def history_file(self) -> Path:
         return self.history_path or (config_dir() / "history.db")
@@ -216,7 +233,7 @@ def parse(text: str, path: Path | None = None) -> MonitorConfig:
         cp.read_string(text)
     except configparser.Error as exc:
         raise ConfigError(str(exc).splitlines()[0]) from exc
-    for name in ("site", "scan", "alerts", "telegram", "email", "webhook", "syslog", "router", "central", "history"):
+    for name in ("site", "scan", "alerts", "telegram", "email", "webhook", "syslog", "router", "central", "snmp", "history"):
         if not cp.has_section(name):
             cp.add_section(name)
     for sec in cp.sections():
@@ -307,6 +324,24 @@ def parse(text: str, path: Path | None = None) -> MonitorConfig:
             cfg.central_url = check_url(cfg.central_url)
         except ValueError:
             raise ConfigError("[central] url: must start with https:// (or http://127.0.0.1 through a tunnel)") from None
+    sn = cp["snmp"]
+    switches: list[str] = []
+    for raw in sn.get("switches", fallback="").split(","):
+        if not raw.strip():
+            continue
+        from .snmp import SnmpError, check_host
+
+        try:
+            host = check_host(raw)
+        except SnmpError:
+            raise ConfigError(f"[snmp] switches: {raw.strip()!r} is not a private IPv4 address") from None
+        if host not in switches:
+            switches.append(host)
+    cfg.snmp = SnmpConfig(
+        switches=switches[:64],
+        follow_lldp=_bool(sn, "follow_lldp", True),
+        max_switches=_int(sn, "max_switches", 16, 1, 64),
+    )
     h = cp["history"]
     hp = h.get("path", fallback="").strip()
     cfg.history_path = Path(hp).expanduser() if hp else None

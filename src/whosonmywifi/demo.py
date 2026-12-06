@@ -230,6 +230,44 @@ def demo_switch(lang: str = "en") -> dict:
     }
 
 
+def demo_topology(lang: str = "en") -> list[dict]:
+    """Two made-up switches linked by LLDP for the Topology view in --demo: what ``topology.crawl`` would return."""
+    macs = {ip: mac for ip, mac, *_ in _DEMO}
+    first = demo_switch(lang)
+    first["ok"] = True
+    # Port 20 goes to the second floor's switch: it carries that switch's devices too.
+    floor2 = ["192.168.88.30", "192.168.88.31"]
+    first["ports"] = [p for p in first["ports"] if p["port"] != 7]
+    first["ports"].append({"port": 20, "name": "Port 20", "macs": sorted(macs[ip] for ip in floor2)})
+    first["neighbours"] = [
+        *first["neighbours"],
+        {"local_port": "Port 20", "name": "SW-Lantai-2", "port": "ge1", "chassis": "02:00:5e:10:00:22", "mgmt": "192.168.88.3"},
+    ]
+    second = {
+        "host": "192.168.88.3",
+        "name": "SW-Lantai-2",
+        "description": "Demo managed switch, 8 ports" if lang == "en" else "Switch demo, 8 port",
+        "uptime_s": 6 * 86400 + 11 * 3600,
+        "neighbours": [
+            {
+                "local_port": "ge1",
+                "name": "SW-Lantai-1",
+                "port": "Port 20",
+                "chassis": "02:00:5e:10:00:02",
+                "mgmt": "192.168.88.2",
+            }
+        ],
+        "ports": [
+            {"port": 1, "name": "ge1", "macs": sorted([macs["192.168.88.1"], *(macs[ip] for ip in floor2)])},
+            {"port": 4, "name": "ge4", "macs": [macs["192.168.88.30"]]},
+            {"port": 6, "name": "ge6", "macs": [macs["192.168.88.31"]]},
+        ],
+        "demo": True,
+        "ok": True,
+    }
+    return [first, second]
+
+
 # Made-up live ping for --demo and screenshots: a typical spread for a home line, with the odd lost try.
 _DEMO_PING = {
     "one.one.one.one": (9.0, 0.0),

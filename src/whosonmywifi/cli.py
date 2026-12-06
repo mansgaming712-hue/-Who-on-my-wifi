@@ -370,6 +370,7 @@ def cmd_web(args, t: T) -> int:
         if not users.admins():
             raise SystemExit(t("business_no_admin"))
         audit("dashboard_started", client="local", port=args.port)
+    topo_fn, topo_note = _topology_source(args)
     dash = Dashboard(
         scan,
         store,
@@ -384,6 +385,8 @@ def cmd_web(args, t: T) -> int:
         preset=args.preset,
         extra_rooms=_demo_rooms(args),
         ping=_pingwatch(args),
+        topology_fn=topo_fn,
+        topology_note=topo_note,
     )
     try:
         if args.lan:
@@ -411,6 +414,42 @@ def cmd_web(args, t: T) -> int:
     except KeyboardInterrupt:
         pass
     return 0
+
+
+def _topology_source(args):
+    """The Topology view's reader and, when it's off, why: made-up switches with --demo, otherwise the switches in
+    monitor.ini [snmp] (read-only SNMP, community from the environment, only when someone opens the view)."""
+    if args.demo:
+        from .demo import demo_topology
+
+        return (lambda: demo_topology(args.lang)), ""
+    from . import config as cfgmod
+    from . import netinfo, snmp, topology
+
+    try:
+        cfg = cfgmod.load(cfgmod.default_path()) if cfgmod.default_path().exists() else cfgmod.MonitorConfig()
+    except cfgmod.ConfigError:
+        return None, "config_error"
+    switches = cfg.snmp.switches
+    if not switches:
+        return None, "not_configured"
+    try:
+        community = snmp.community_from_env()
+    except snmp.SnmpError:
+        return None, "no_community"
+    local = netinfo.detect()
+    nets = topology.allowed_networks(cfg.site.network, str(local.network) if local else "", switches)
+
+    def read() -> list[dict]:
+        return topology.crawl(
+            switches,
+            lambda host: snmp.read_switch(host, community),
+            nets,
+            follow=cfg.snmp.follow_lldp,
+            max_switches=cfg.snmp.max_switches,
+        )
+
+    return read, ""
 
 
 def _pingwatch(args):

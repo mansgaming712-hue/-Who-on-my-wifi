@@ -50,6 +50,9 @@ LLDP_REM_CHASSIS = "1.0.8802.1.1.2.1.4.1.1.5"
 LLDP_REM_PORT_ID = "1.0.8802.1.1.2.1.4.1.1.7"
 LLDP_REM_PORT_DESC = "1.0.8802.1.1.2.1.4.1.1.8"
 LLDP_REM_SYS_NAME = "1.0.8802.1.1.2.1.4.1.1.9"
+# lldpRemManAddrIfSubtype.<time>.<local port>.<index>.<addr subtype>.<addr length>.<addr bytes>: the neighbour's
+# management address sits in the index, so walking this one column is enough to learn it.
+LLDP_REM_MAN_ADDR_IF = "1.0.8802.1.1.2.1.4.2.1.3"
 
 
 class SnmpError(RuntimeError):
@@ -346,8 +349,19 @@ def fdb(rows: list[tuple[str, object]], qrows: list[tuple[str, object]]) -> dict
     return out
 
 
-def lldp(rem_name, rem_port, rem_port_desc, rem_chassis, loc_desc, loc_id) -> list[dict]:
-    """LLDP neighbours: local port, neighbour's system name, its port and chassis id."""
+def lldp_mgmt(rows: list[tuple[str, object]]) -> dict[tuple[int, int, int], str]:
+    """Each LLDP neighbour's IPv4 management address, from the index of lldpRemManAddrTable. Others are ignored."""
+    out: dict[tuple[int, int, int], str] = {}
+    for oid, _ in rows:
+        idx = _suffix(oid, LLDP_REM_MAN_ADDR_IF)
+        # time, port, index, subtype 1 (IPv4), length 4, four bytes
+        if len(idx) == 9 and idx[3] == 1 and idx[4] == 4 and all(0 <= b <= 255 for b in idx[5:]):
+            out.setdefault((idx[0], idx[1], idx[2]), ".".join(str(b) for b in idx[5:]))
+    return out
+
+
+def lldp(rem_name, rem_port, rem_port_desc, rem_chassis, loc_desc, loc_id, man=()) -> list[dict]:
+    """LLDP neighbours: local port, neighbour's system name, its port, chassis id and (if sent) management address."""
     local: dict[int, str] = {}
     for root, loc in ((LLDP_LOC_PORT_ID, loc_id), (LLDP_LOC_PORT_DESC, loc_desc)):
         for oid, val in loc:
@@ -367,6 +381,9 @@ def lldp(rem_name, rem_port, rem_port_desc, rem_chassis, loc_desc, loc_id) -> li
                 continue
             r = found.setdefault((idx[0], idx[1], idx[2]), {"local_port": local.get(idx[1], f"port {idx[1]}")})
             r[key] = _mac_bytes(val) if key in ("chassis", "port") else _text(val, 80)
+    for k, ip in lldp_mgmt(list(man)).items():
+        if k in found:
+            found[k]["mgmt"] = ip
     return [found[k] for k in sorted(found)]
 
 
@@ -391,7 +408,7 @@ def read_switch(host: str, community: str, client: Client | None = None) -> dict
     table = fdb(walk(FDB_PORT), walk(QFDB_PORT))
     neighbours = lldp(
         walk(LLDP_REM_SYS_NAME), walk(LLDP_REM_PORT_ID), walk(LLDP_REM_PORT_DESC), walk(LLDP_REM_CHASSIS),
-        walk(LLDP_LOC_PORT_DESC), walk(LLDP_LOC_PORT_ID),
+        walk(LLDP_LOC_PORT_DESC), walk(LLDP_LOC_PORT_ID), walk(LLDP_REM_MAN_ADDR_IF),
     )  # fmt: skip
     per_port: dict[int, list[str]] = {}
     for mac, port in table.items():

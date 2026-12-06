@@ -128,6 +128,12 @@ no bugs. Last full review: 2026-11-28.
   id is random and must match, only the switch's own address and port is listened to, and a walk stops at 5,000
   rows, 30 seconds, or an OID that doesn't move forward. Text from the switch goes through `safe_text`.
   *Tests:* `test_snmp.py` (3,000 mutated packets, a looping fake switch, stray packets past the deadline).
+- Topology view (`[snmp] switches` in monitor.ini): the same read-only reads, only when someone opens the view or
+  presses Read again (at most every 30 s; a viewer login and the page token in business mode, written to the audit
+  log). LLDP neighbours are followed only when their management address is inside `[site] network`, this computer's
+  network or a configured switch's /24, and only private IPv4; at most `max_switches` (1–64) switches and 90 seconds
+  per read. A switch that doesn't answer is drawn "Not answering", one that wasn't read "Not read"; nothing is guessed.
+  *Tests:* `test_topology.py`.
 
 **Syslog / SIEM and exports** (`[syslog]`, `wifiwho export`)
 
@@ -390,6 +396,12 @@ Review lengkap terakhir: 2026-11-28.
   request id acak dan harus cocok, cuma alamat dan port switch itu yang didengar, dan pembacaan berhenti di 5.000
   baris, 30 detik, atau OID yang nggak maju. Teks dari switch lewat `safe_text`. *Tes:* `test_snmp.py` (3.000 paket
   yang diacak, switch palsu yang berputar, paket nyasar sampai batas waktu).
+- Tampilan Topologi (`[snmp] switches` di monitor.ini): pembacaan read-only yang sama, cuma waktu ada yang buka
+  tampilan itu atau tekan Baca lagi (paling sering tiap 30 detik; di mode bisnis butuh login viewer dan token halaman,
+  dan dicatat di log audit). Tetangga LLDP cuma diikuti kalau alamat manajemennya ada di `[site] network`, jaringan
+  komputer ini, atau /24 dari switch yang diatur, dan cuma IPv4 privat; paling banyak `max_switches` (1–64) switch dan
+  90 detik per pembacaan. Switch yang nggak jawab digambar "Nggak menjawab", yang nggak terbaca "Nggak dibaca"; nggak ada
+  yang dikira-kira. *Tes:* `test_topology.py`.
 
 **Syslog / SIEM dan ekspor** (`[syslog]`, `wifiwho export`)
 
