@@ -31,6 +31,11 @@ wifiwho web --demo --lang id # sama, pakai perangkat palsu
 - **Nangkep orang asing.** Kasih nama ke perangkat yang kamu kenal; yang baru atau belum dikenal langsung kelihatan. Juga ngasih tahu kalau ada perangkat yang muncul lagi setelah berhari-hari, atau yang offline sejak scan terakhir.
 - **Mode pantau (watch)** dengan notifikasi desktop kalau ada perangkat baru masuk, plus `--offline-alert` kalau perangkat yang sudah kamu kasih nama hilang.
 - **Pemakaian per perangkat yang beneran** dari router MikroTik (cuma baca). Tanpa itu, ditulis "nggak tersedia" dan nggak ada angka.
+- **Tampilan Topologi**: router, switch, access point dan perangkat di tiap port, dibaca dari tabel LLDP dan MAC
+  milik switch-nya sendiri lewat SNMP yang cuma baca.
+- **Sensor**: cek ping, port TCP, halaman web (HTTP/HTTPS) dan DNS, dengan status OK / Peringatan / Mati dan
+  notifikasi kalau statusnya berubah.
+- **`/metrics` Prometheus dan dashboard Grafana**, plus laporan audit PDF lewat email, harian, mingguan atau bulanan.
 - **Tes kecepatan internet** dengan riwayat lokal yang bisa kamu tunjukin ke ISP.
 - **Rapor WiFi**, ukuran post 4:5 atau story 9:16. Cuma jumlah dan jenis: nggak ada IP, MAC atau nama.
 - **Tebakan AI opsional** buat perangkat yang nggak ketebak aturan. Mati secara bawaan.
@@ -42,6 +47,8 @@ wifiwho web --demo --lang id # sama, pakai perangkat palsu
 <img src="docs/img/devices-dark-id.png" alt="Tampilan Perangkat mode gelap: tabel yang bisa diurutkan berisi jenis, IP, merek, ping, pemakaian dan status, data demo" width="74%">
 <img src="docs/img/phone-id.png" alt="Dashboard di HP, mode gelap, data demo" width="22%">
 </p>
+
+<img src="docs/img/topology-id.png" alt="Tampilan Topologi mode gelap: router, dua switch dan satu access point, dengan perangkat di tiap port, data demo" width="100%">
 
 Semua screenshot pakai data demo bawaan (`--demo`), yang ditandai "Data demo" oleh dashboard di setiap tampilan.
 
@@ -118,10 +125,11 @@ Scan pertama di sebuah jaringan cuma mencatat apa yang ada, jadi belum ada yang 
 
 ## Dashboard
 
-`wifiwho web` punya lima tampilan, plus **Lokasi** kalau ada beberapa lokasi yang lapor ke situ. Tiap tampilan
+`wifiwho web` punya enam tampilan, plus **Lokasi** kalau ada beberapa lokasi yang lapor ke situ. Tiap tampilan
 cuma menunjukkan yang diukur; yang nggak diukur ditandai nggak tersedia.
 
-- **Ringkasan:** peta, beberapa angka dan daftar perangkat. Klik perangkat untuk detail dan asal tiap datanya.
+- **Ringkasan:** peta, beberapa angka, sensor dan daftar perangkat. Klik perangkat untuk detail dan asal tiap
+  datanya.
 - **Perangkat:** tabel yang bisa diurutkan, dengan filter (baru, belum dikenal, MAC privat, offline).
 - **Kamar:** untuk kos dan rumah bersama (`--preset kos`). Kamar mana yang ada perangkat online, dan pemakaian tiap
   kamar kalau diukur router MikroTik. Cuma jumlahnya, nggak pernah apa yang dibuka orang. Admin mengatur kamar di
@@ -130,7 +138,7 @@ cuma menunjukkan yang diukur; yang nggak diukur ditandai nggak tersedia.
   di Windows) waktu kamu tekan **Lacak jalurnya**. Paling banyak 4 lompatan, paling sering sekali tiap 20 detik.
   Lompatan yang nggak menjawab ditampilkan nggak menjawab, nggak ditebak. Lalu router dan modem/ONT dimintai halaman
   web-nya sekali, tanpa login, untuk tahu merek, model dan firmware-nya kalau perangkatnya menampilkan itu (lihat di
-  bawah). Perangkat nyambung ke access point mana belum ditampilkan; itu butuh SNMP/LLDP (direncanakan).
+  bawah).
 - **Ping live** (di Jalur): tekan **Mulai ping live** untuk mengukur, kira-kira sedetik sekali, berapa lama komputer
   ini butuh buat nyampe ke Cloudflare, Google dan Microsoft, plus Quad9, OpenDNS, Amazon Web Services, Akamai dan
   GitHub di *Tampilkan layanan lain*. Tiap layanan menampilkan nilai sekarang, min / rata-rata / maks, jitter,
@@ -139,11 +147,14 @@ cuma menunjukkan yang diukur; yang nggak diukur ditandai nggak tersedia.
   ICMP diblok. Cuma daftar tetap itu yang dihubungi, dan berhenti sendiri kalau kamu pindah tab. Layanan yang nggak
   menjawab tampil nggak tersedia. Layanannya ditampilkan pakai nama dan lencana netral, bukan logonya: logo merek
   butuh izin dari perusahaannya.
+- **Topologi:** router, switch dan access point, plus perangkat di balik tiap port, dari switch yang kamu tulis di
+  monitor.ini (lihat [Topologi](#tampilan-topologi-lldp-dan-tabel-mac)). Dibaca waktu tampilannya kamu buka, paling
+  sering sekali tiap 30 detik.
 - **Lokasi:** satu baris per kantor atau cabang yang lapor ke server pusat (lihat *Banyak lokasi*): masih lapor atau
   nggak, jumlah perangkat di scan terakhirnya, uptime dan ping router, perangkat baru. Buka satu lokasi untuk lihat
   riwayatnya.
-- **Riwayat:** jumlah perangkat online dan ping router selama 24 jam atau 7 hari, plus uptime tiap perangkat, dari
-  scan yang dicatat `wifiwho monitor`. Nggak ada yang diisi-isi di antara scan.
+- **Riwayat:** jumlah perangkat online dan ping router selama 24 jam atau 7 hari, uptime tiap perangkat dan hasil cek
+  tiap sensor, dari yang dicatat `wifiwho monitor`. Nggak ada yang diisi-isi di antara scan.
 
 Tema terang dan gelap ikut sistem; tombol di sebelah pilihan bahasa buat menggantinya.
 
@@ -183,25 +194,35 @@ pernah dijalankan di perusahaan besar, jadi coba dulu di satu lokasi.
 | Siapa yang boleh lihat dashboard | Akun lokal, peran admin dan viewer, audit log, HTTPS di LAN | [Mode bisnis](#mode-bisnis-login-dan-peran) |
 | Banyak kantor dalam satu tampilan | Agen lapor ke server pusat, satu token per lokasi | [Banyak lokasi](#banyak-lokasi-multi-site) |
 | Perangkat nyambung ke port switch mana | SNMP v2c dan LLDP, cuma baca | [Switch](#switch-perangkat-ada-di-port-mana-snmp-lldp) |
+| Peta jaringan | Tampilan Topologi dari LLDP dan tabel MAC | [Topologi](#tampilan-topologi-lldp-dan-tabel-mac) |
+| Server, printer atau website masih jalan? | Sensor ping, TCP, HTTP(S) dan DNS dengan notifikasi | [Sensor](#sensor-ping-tcp-http-dns) |
+| Grafik di Grafana sendiri | `/metrics` Prometheus (pakai token di mode bisnis) dan dashboard siap pakai | [Prometheus dan Grafana](#prometheus-dan-grafana) |
 | Log masuk ke SIEM | Syslog (RFC 5424, CEF, JSON) lewat udp, tcp atau TLS | [SIEM](#log-ke-siem-syslog-cef-json) |
-| Bukti untuk audit | Laporan PDF dan CSV dari riwayat | [Laporan audit](#laporan-audit-pdf-dan-csv) |
+| Bukti untuk audit | Laporan PDF dan CSV dari riwayat, bisa juga dikirim terjadwal lewat email | [Laporan audit](#laporan-audit-pdf-dan-csv) |
 | Jalan sebagai layanan | Image Docker tanpa root dan file Compose | [Docker Compose](#jalan-pakai-docker-compose) |
 
 <p align="center"><img src="docs/img/audit-id.png" alt="Bagian atas laporan audit jaringan PDF: periode, tanda data demo, angka utama dan awal tabel perangkat" width="600"></p>
 
-**Yang belum ada**, supaya bisa kamu rencanakan:
+### Yang belum ada
 
-- Belum ada single sign-on (SAML, OIDC, LDAP) dan login dua langkah; akun cuma lokal di tiap dashboard.
-- SNMP baru v2c (belum v3), dan belum ada yang dites ke switch asli, SIEM asli atau modem ISP dari sini.
-- Satu scan maksimal 1.024 alamat (range yang lebih besar dipotong ke /24 di sekitar komputer). Untuk jaringan
-  yang lebih besar, jalankan satu agen per segmen dan pakai server pusat.
-- Server pusat belum punya high availability, allow-list IP per agen, atau mutual TLS.
-- Nggak ada sertifikasi (SOC 2, ISO 27001) dan nggak ada dukungan berbayar. Laporan keamanan lewat
-  [SECURITY.md](SECURITY.md).
-- Alat ini melihat perangkat dan, dengan MikroTik, pemakaiannya. Ini bukan firewall, IDS, atau pengganti NAC kamu.
+Supaya bisa kamu rencanakan:
 
-Butuh lebih dari ini (SNMPv3, counter interface, bukti BGP/RPKI, Prometheus dengan token, Helm/Kubernetes)? Itu
-yang jadi fokus [NexusNOC](https://github.com/mansgaming712-hue/NexusNOC).
+| Bagian | Kondisinya sekarang |
+| --- | --- |
+| Login | Akun lokal di tiap dashboard. Belum ada single sign-on (SAML, OIDC, LDAP) dan login dua langkah. |
+| SNMP | Baru v2c, belum v3. Community-nya lewat LAN tanpa enkripsi. |
+| Perangkat asli | Pembacaan switch, topologi dan sensor dites di CI ke switch palsu dan server tes lokal, belum ke switch asli. Belum ada yang dites ke SIEM asli atau modem ISP dari sini. |
+| Grafana | JSON dashboard-nya dicek di CI (JSON valid, tiap query pakai metrik yang memang ada di `/metrics`). Belum pernah di-import ke Grafana yang jalan dari sini. |
+| Ukuran jaringan | Satu scan maksimal 1.024 alamat (range yang lebih besar dipotong ke /24 di sekitar komputer). Untuk jaringan yang lebih besar, jalankan satu agen per segmen dengan server pusat. |
+| Topologi | Maksimal 64 switch sekali baca. Belum ada VLAN, kecepatan atau error port, dan tampilan spanning-tree. Perangkat WiFi tampil di balik port access point-nya, bukan per radio access point. |
+| Sensor | Maksimal 50, dicek sekali tiap siklus monitor (bawaannya 5 menit), dari satu komputer itu saja. Belum ada sensor interface atau bandwidth lewat SNMP. |
+| Server pusat | Belum ada high availability, allow-list IP per agen, atau mutual TLS. |
+| Rilis | Paket PyPI dan .exe Windows baru muncul di rilis bertag yang pertama. File .exe-nya belum ditandatangani (code-signed). |
+| Dukungan | Nggak ada sertifikasi (SOC 2, ISO 27001) dan nggak ada dukungan berbayar. Laporan keamanan lewat [SECURITY.md](SECURITY.md). |
+| Alat apa ini | Alat ini melihat perangkat dan, dengan MikroTik, pemakaiannya. Ini bukan firewall, IDS, atau pengganti NAC kamu. |
+
+Butuh lebih dari ini (SNMPv3, counter interface, bukti BGP/RPKI, Helm/Kubernetes)? Itu yang jadi fokus
+[NexusNOC](https://github.com/mansgaming712-hue/NexusNOC).
 
 ## Pemantauan nonstop (kantor ke atas)
 
@@ -302,6 +323,78 @@ wifiwho snmp --demo                # switch palsu, nggak ada yang dihubungi
 - Balasan switch dianggap nggak bisa dipercaya: setiap panjang dicek, pembacaan berhenti di 5.000 baris atau 30
   detik, dan switch yang menjawab berputar-putar ketahuan. Baru dites ke switch palsu, belum ke perangkat asli.
 
+## Tampilan Topologi (LLDP dan tabel MAC)
+
+Tampilan **Topologi** di dashboard menggambar router, switch dan access point kamu sebagai pohon, dengan tiap
+perangkat di bawah port switch tempat dia kelihatan. Pakai SNMP cuma-baca yang sama dengan `wifiwho snmp`, untuk
+switch yang kamu tulis di monitor.ini:
+
+```ini
+[snmp]
+switches = 192.168.88.2, 192.168.88.3
+follow_lldp = yes      ; ikut baca switch yang diumumkan tetangga LLDP di dalam jaringan kamu
+max_switches = 16      ; 1 sampai 64
+```
+
+```bash
+export WHOSONMYWIFI_SNMP_COMMUNITY=community-read-only-kamu
+wifiwho web --lang id          # buka Topologi
+wifiwho web --demo --lang id   # jaringan karangan, nggak ada yang dihubungi
+```
+
+- **Cuma waktu dilihat.** Switch dibaca waktu tampilannya kamu buka atau kamu tekan *Baca ulang*, paling sering sekali
+  tiap 30 detik, dengan batas waktu untuk seluruh pembacaan. Nggak ada yang jalan di belakang.
+- **Cuma jaringan kamu.** Tetangga LLDP cuma diikuti kalau alamat manajemennya ada di dalam `[site] network` atau /24
+  dari switch yang kamu tulis, dan cuma alamat IPv4 privat yang dihubungi.
+- **Cuma yang dibilang switch-nya.** Switch yang nggak menjawab digambar *Nggak dibaca*, dengan alasannya. Perangkat
+  ditaruh di port yang MAC-nya paling sedikit, biasanya itu port tempat dia dicolok; sambungan antar switch dari LLDP.
+  Lama nyala cuma ditampilkan kalau switch-nya melaporkan.
+- Tanpa `[snmp] switches` atau community di environment, tampilannya bilang apa yang kurang, bukan menggambar
+  sesuatu.
+
+## Sensor (ping, TCP, HTTP, DNS)
+
+`wifiwho monitor` juga bisa ngecek hal-hal yang langsung terasa kalau rusak: halaman web router, file server, port
+printer, website toko, DNS. Tambahkan satu bagian per cek di monitor.ini:
+
+```ini
+[sensor:Halaman router]
+type = http                   ; ping, tcp, http (http:// atau https://) atau dns
+target = http://192.168.1.1/
+warn_ms = 300                 ; lebih lambat dari ini jadi Peringatan
+down_after = 3                ; gagal sebanyak ini berturut-turut jadi Mati
+
+[sensor:File server]
+type = tcp
+target = 192.168.1.20
+port = 445
+
+[sensor:DNS internet]
+type = dns
+target = example.com
+server = 1.1.1.1              ; opsional; kalau kosong pakai resolver komputer ini
+```
+
+<img src="docs/img/sensors-id.png" alt="Tampilan Riwayat, tabel Sensor: nama, yang dicek, status, bar nggak mati, rata-rata waktu dan cek terakhir, data demo" width="100%">
+
+- **Status:** *OK*; *Peringatan* kalau lebih lambat dari `warn_ms` atau gagal kurang dari `down_after` kali
+  berturut-turut; *Mati* setelah gagal `down_after` kali berturut-turut. Notifikasi dikirim ke saluran kamu (dan SIEM)
+  cuma waktu statusnya berubah, bukan tiap cek, dan nggak diulang waktu monitor dinyalakan ulang.
+- **Satu target per sensor.** Sensor ngecek satu host, satu port, satu URL atau satu nama: nggak ada range, CIDR
+  atau sweep, jadi nggak bisa dipakai buat scan jaringan. Cek HTTP cuma baca baris status dan header, bukan isi
+  halamannya.
+- **Terukur atau nggak ada.** Waktunya adalah yang diukur. Cek yang gagal nggak punya waktu, tampil nggak tersedia,
+  bukan 0.
+- Hasilnya masuk ke file riwayat, kartu Sensor di Ringkasan, tampilan Riwayat, `/metrics` dan laporan audit.
+
+## Prometheus dan Grafana
+
+Dashboard menyediakan metrik Prometheus di `/metrics`: perangkat online, perangkat baru, router nyala dan ping-nya,
+kapan tiap lokasi terakhir scan, dan status serta waktu tiap sensor. Di mode bisnis butuh login atau bearer token
+(`WHOSONMYWIFI_METRICS_TOKEN`, minimal 24 karakter). Dashboard Grafana siap pakai ada di
+[`docs/grafana/whos-on-my-wifi.json`](docs/grafana/whos-on-my-wifi.json). Nama metrik, contoh `prometheus.yml` dan
+siapa yang boleh baca: [docs/METRICS.md](docs/METRICS.md#bahasa-indonesia).
+
 ## Log ke SIEM (syslog, CEF, JSON)
 
 `wifiwho monitor` bisa mengirim setiap kejadian (perangkat baru, offline, online, balik lagi) ke syslog collector
@@ -345,6 +438,9 @@ wifiwho audit --demo -o contoh.pdf     # data demo, ditandai demo di setiap hala
 - PDF-nya cuma teks dan kotak: tanpa script, link atau form. Sel CSV yang diawali `=`, `+`, `-` atau `@` diberi
   `'` di depan, jadi nama perangkat nggak bisa jalan sebagai rumus spreadsheet.
 - PDF pakai font Helvetica bawaan, yang mencakup huruf Eropa Barat; karakter lain tampil sebagai `?`.
+- **Terjadwal lewat email:** tambahkan `[report] email = daily`, `weekly` atau `monthly` di monitor.ini, dan monitor
+  mengirim PDF-nya lewat server `[email]` kamu. `wifiwho monitor --send-report` langsung mengirim satu, buat ngetes.
+  Detailnya di [docs/METRICS.md](docs/METRICS.md#laporan-audit-lewat-email).
 
 ## Jalan pakai Docker Compose
 

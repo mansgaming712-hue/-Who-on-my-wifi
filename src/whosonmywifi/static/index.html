@@ -1330,7 +1330,7 @@ function renderHistory() {
         <td class="mono hide-sm">${esc(t("w_sens_k_" + x.kind))} · ${esc(x.target)}</td><td>${sensStatus(x.status)}</td>
         <td><div style="display:flex;align-items:center;gap:10px"><div class="bar100 ${x.uptime != null && x.uptime < 99 ? "w" : ""}"><i style="width:${Math.max(0, Math.min(100, x.uptime || 0))}%"></i></div><span class="mono">${x.uptime != null ? x.uptime + "%" : "-"}</span></div></td>
         <td class="num">${x.avg_ms != null ? esc(ms(x.avg_ms)) : na(t("w_sens_na"))}</td><td class="mono hide-sm">${x.at ? esc(fmtDate(x.at)) : "-"}</td></tr>`).join("") +
-      `</tbody></table></div><p class="foot">${esc(t("w_sens_note"))}</p>`;
+      `</tbody></table></div><p class="foot">${esc(t("w_sens_note") + (HIST.demo ? " " + t("w_hist_demo") : ""))}</p>`;
   }
   box.innerHTML = html;
   box.querySelectorAll("th button").forEach(b => b.tabIndex = -1);

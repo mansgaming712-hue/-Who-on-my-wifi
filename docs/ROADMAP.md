@@ -41,19 +41,29 @@ estimated.
 - Events to syslog or a SIEM (RFC 5424, CEF or JSON over udp, tcp or TLS), and `export` for history.
 - PDF and CSV audit reports (`audit`).
 - Docker image as a non-root user, and Docker Compose for the monitor, dashboard and central server.
+- Topology view: router, switches, access points and the devices on each port, from LLDP and MAC tables over
+  read-only SNMP, following LLDP neighbours inside your own network (`[snmp]`).
+- Sensors: ping, TCP port, HTTP(S) and DNS checks with OK / Warning / Down thresholds and alerts on status changes
+  (`[sensor:...]`).
+- Prometheus `/metrics` (bearer token in business mode) and a ready Grafana dashboard.
+- The audit report by email, daily, weekly or monthly (`[report]`, `monitor --send-report`).
+- Install from PyPI (`pipx install whos-on-my-wifi`), a release workflow with trusted publishing, and a Windows
+  .exe that needs no Python.
 
 ### Next
 
 1. **ONT stats plugins:** read-only optical power, line state and leases for common fibre ONTs (Huawei, ZTE,
    FiberHome). Their pages differ per ISP firmware and need a sign-in, so each one needs pages captured from a real
    ONT first. Samples are welcome in an issue (with addresses, MACs and serial numbers removed).
-2. **Topology map:** draw the switch ports and LLDP neighbours from `snmp` in the dashboard, and follow them past
-   the first switch.
-3. **Port checks and alerts on latency:** a device or service that stops answering, or gets slow, raises an alert.
+2. **SNMPv3** (read only, with authentication and encryption), for `snmp` and the Topology view.
+3. **Testing against real hardware:** switch reads, topology and sensors are only tested against fakes so far.
+   Reports from real switches (with addresses and MACs removed) are welcome.
 
 ### Planned
 
-- SNMPv3 (read only, with authentication and encryption), and interface counters from switches.
+- Interface counters from switches, and SNMP sensors for bandwidth and errors.
+- VLANs in the Topology view.
+- A code-signed Windows .exe.
 - Receiving syslog from routers and access points.
 - More router plugins (OpenWrt, TP-Link, UniFi-compatible controllers) through the plugin system.
 
@@ -102,19 +112,29 @@ nggak pernah menyerang atau memutus perangkat, router cuma dibaca, dan angka yan
 - Kejadian ke syslog atau SIEM (RFC 5424, CEF atau JSON lewat udp, tcp atau TLS), dan `export` untuk riwayat.
 - Laporan audit PDF dan CSV (`audit`).
 - Image Docker sebagai user biasa (bukan root), dan Docker Compose untuk monitor, dashboard dan server pusat.
+- Tampilan Topologi: router, switch, access point dan perangkat di tiap port, dari LLDP dan tabel MAC lewat SNMP
+  cuma-baca, sambil mengikuti tetangga LLDP di dalam jaringan kamu sendiri (`[snmp]`).
+- Sensor: cek ping, port TCP, HTTP(S) dan DNS dengan batas OK / Peringatan / Mati dan alert waktu statusnya berubah
+  (`[sensor:...]`).
+- `/metrics` Prometheus (bearer token di mode bisnis) dan dashboard Grafana siap pakai.
+- Laporan audit lewat email, harian, mingguan atau bulanan (`[report]`, `monitor --send-report`).
+- Instal dari PyPI (`pipx install whos-on-my-wifi`), workflow rilis dengan trusted publishing, dan .exe Windows yang
+  nggak butuh Python.
 
 ### Berikutnya
 
 1. **Plugin statistik ONT:** baca-saja untuk daya optik, status jalur dan lease ONT fiber yang umum (Huawei, ZTE,
    FiberHome). Halamannya beda per firmware ISP dan butuh login, jadi tiap plugin butuh contoh halaman dari ONT asli
    dulu. Contohnya boleh dikirim lewat issue (alamat, MAC dan nomor seri dihapus dulu).
-2. **Peta topologi:** gambar port switch dan tetangga LLDP dari `snmp` di dashboard, dan ikuti terus lewat switch
-   pertama.
-3. **Cek port dan alert latency:** perangkat atau layanan yang berhenti menjawab, atau jadi lambat, memicu alert.
+2. **SNMPv3** (cuma baca, dengan autentikasi dan enkripsi), untuk `snmp` dan tampilan Topologi.
+3. **Tes ke perangkat asli:** pembacaan switch, topologi dan sensor sejauh ini cuma dites ke perangkat palsu.
+   Laporan dari switch asli (alamat dan MAC dihapus dulu) sangat membantu.
 
 ### Direncanakan
 
-- SNMPv3 (cuma baca, dengan autentikasi dan enkripsi), dan counter interface dari switch.
+- Counter interface dari switch, dan sensor SNMP untuk bandwidth dan error.
+- VLAN di tampilan Topologi.
+- File .exe Windows yang ditandatangani (code-signed).
 - Menerima syslog dari router dan access point.
 - Plugin router lain (OpenWrt, TP-Link, controller yang kompatibel UniFi) lewat sistem plugin.
 

@@ -31,6 +31,11 @@ wifiwho web --demo # same, with fake devices
 - **Spots strangers.** Name the devices you know; anything new or unnamed stands out. It also tells you when a device is back after days away, or went offline since the last scan.
 - **Watch mode** with a desktop notification when a new device joins, and `--offline-alert` when a device you named drops off.
 - **Real per-device traffic** from a MikroTik router (read-only). Without one it says "unavailable" and shows no numbers.
+- **Topology view**: router, switches, access points and what's on each port, read from the switches' own LLDP and
+  MAC tables over read-only SNMP.
+- **Sensors**: ping, TCP port, web page (HTTP/HTTPS) and DNS checks with OK / Warning / Down and an alert when the
+  status changes.
+- **Prometheus `/metrics` and a Grafana dashboard**, plus the audit report as a PDF by email, daily, weekly or monthly.
 - **Speed test** with a local history you can show your ISP.
 - **WiFi Report Card**, as a 4:5 post or a 9:16 story. Counts and types only: no IPs, MACs or names.
 - **Optional AI guess** for devices the rules can't identify. Off by default.
@@ -42,6 +47,8 @@ wifiwho web --demo # same, with fake devices
 <img src="docs/img/devices-dark-en.png" alt="Devices view in dark mode: a sortable table with type, IP, vendor, ping, traffic and status, demo data" width="74%">
 <img src="docs/img/phone-en.png" alt="The dashboard on a phone, dark mode, demo data" width="22%">
 </p>
+
+<img src="docs/img/topology-en.png" alt="Topology view in dark mode: router, two switches and an access point, with the devices on each port, demo data" width="100%">
 
 All screenshots use the built-in demo data (`--demo`), which the dashboard labels "Demo data" on every view.
 
@@ -118,11 +125,11 @@ The first scan of a network only learns what's there, so nothing is "new" until 
 
 ## The dashboard
 
-`wifiwho web` opens five views, plus **Sites** when several sites report to it. Each shows only what was measured;
+`wifiwho web` opens six views, plus **Sites** when several sites report to it. Each shows only what was measured;
 anything that wasn't is marked as unavailable.
 
-- **Overview:** the map, a few numbers and the device list. Tap a device for its details and where each fact came
-  from.
+- **Overview:** the map, a few numbers, the sensors and the device list. Tap a device for its details and where each
+  fact came from.
 - **Devices:** a sortable table with filters (new, unknown, private MAC, offline).
 - **Rooms:** for kos and shared houses (`--preset kos`). Which rooms have a device online, and each room's usage
   when a MikroTik router measures it. Only amounts, never what anyone opens. Admins set rooms in a device's details
@@ -130,8 +137,7 @@ anything that wasn't is marked as unavailable.
 - **Path:** this computer > your router > a modem/ONT in between > your ISP, from your system's `traceroute`
   (`tracert` on Windows) when you press **Trace the path**. At most 4 hops, at most once every 20 seconds. A hop
   that doesn't answer is shown as no answer, not guessed. Then the router and the modem/ONT are asked once for their
-  web page, without signing in, to tell their brand, model and firmware where the box shows them (see below). Which
-  access point each device uses isn't shown yet; that needs SNMP/LLDP (planned).
+  web page, without signing in, to tell their brand, model and firmware where the box shows them (see below).
 - **Live ping** (in Path): press **Start live ping** to measure, about once a second, how long this computer takes
   to reach Cloudflare, Google and Microsoft, plus Quad9, OpenDNS, Amazon Web Services, Akamai and GitHub behind
   *Show more*. Each service shows now, min / avg / max, jitter, lost tries and the last 60 tries as a small chart.
@@ -139,10 +145,13 @@ anything that wasn't is marked as unavailable.
   needs no admin rights and works where ICMP is blocked. Only that fixed list is contacted, and it stops when you
   leave the tab. A service that doesn't answer shows as unavailable. The services are shown by name with a neutral
   badge, not their logos: using a brand's logo needs that company's permission.
+- **Topology:** the router, switches and access points, and the devices behind each port, from the switches you list
+  in monitor.ini (see [Topology](#topology-view-lldp-and-mac-tables)). Read when you open the view, at most every
+  30 seconds.
 - **Sites:** one row per office or branch that reports to a central server (see *Several sites*): whether it's still
   reporting, devices at its last scan, router uptime and ping, new devices. Open a site to see its history.
-- **History:** devices online and router ping over 24 hours or 7 days, with uptime per device, from the scans that
-  `wifiwho monitor` recorded. Nothing is filled in between scans.
+- **History:** devices online and router ping over 24 hours or 7 days, uptime per device and each sensor's checks,
+  from what `wifiwho monitor` recorded. Nothing is filled in between scans.
 
 Light and dark themes follow your system; the button next to the language switch changes it.
 
@@ -182,24 +191,35 @@ try it on one site first.
 | Who may see the dashboard | Local accounts, admin and viewer roles, audit log, HTTPS on the LAN | [Business mode](#business-mode-sign-in-and-roles) |
 | Several offices in one view | Agents report to a central server, one token per site | [Several sites](#several-sites-multi-site) |
 | Which switch port a device is on | Read-only SNMP v2c and LLDP | [Switches](#switches-which-port-is-each-device-on-snmp-lldp) |
+| A map of the network | Topology view from LLDP and MAC tables | [Topology](#topology-view-lldp-and-mac-tables) |
+| Is the server, printer or website up? | Ping, TCP, HTTP(S) and DNS sensors with alerts | [Sensors](#sensors-ping-tcp-http-dns) |
+| Graphs in your own Grafana | Prometheus `/metrics` (token in business mode) and a ready dashboard | [Prometheus and Grafana](#prometheus-and-grafana) |
 | Logs in your SIEM | Syslog (RFC 5424, CEF, JSON) over udp, tcp or TLS | [SIEM](#logs-to-your-siem-syslog-cef-json) |
-| Evidence for an audit | PDF and CSV reports from the history | [Audit report](#audit-report-pdf-and-csv) |
+| Evidence for an audit | PDF and CSV reports from the history, also by email on a schedule | [Audit report](#audit-report-pdf-and-csv) |
 | Run it as a service | Non-root Docker image and Compose file | [Docker Compose](#running-it-with-docker-compose) |
 
 <p align="center"><img src="docs/img/audit-en.png" alt="Top of a network audit report PDF: period, demo-data banner, key figures and the start of the devices table" width="600"></p>
 
-**Not there yet**, so you can plan around it:
+### Not there yet
 
-- No single sign-on (SAML, OIDC, LDAP) and no two-factor sign-in; accounts are local to each dashboard.
-- SNMP is v2c only (no v3), and nothing has been tested against real switches, real SIEMs or ISP modems from here.
-- One scan covers at most 1,024 addresses (bigger ranges are cut to the /24 around the computer). For a bigger
-  network, run one agent per segment and use the central server.
-- No high availability for the central server, and no per-agent IP allow-list or mutual TLS.
-- No certifications (SOC 2, ISO 27001) and no paid support. Security reports go through [SECURITY.md](SECURITY.md).
-- It sees devices and, with a MikroTik, their traffic. It isn't a firewall, an IDS or a replacement for your NAC.
+So you can plan around it:
 
-Need more than this (SNMPv3, interface counters, BGP/RPKI evidence, Prometheus with tokens, Helm/Kubernetes)? That's
-what [NexusNOC](https://github.com/mansgaming712-hue/NexusNOC) is built for.
+| Area | Where it stands |
+| --- | --- |
+| Sign-in | Local accounts per dashboard. No single sign-on (SAML, OIDC, LDAP), no two-factor sign-in. |
+| SNMP | v2c only, no v3. The community crosses your LAN in clear text. |
+| Real hardware | Switch reads, topology and sensors are tested against fake switches and local test servers in CI, not real switches. Nothing has been tested against real SIEMs or ISP modems from here. |
+| Grafana | The dashboard JSON is checked in CI (valid JSON, every query uses a metric `/metrics` really serves). It hasn't been imported into a running Grafana from here. |
+| Network size | One scan covers at most 1,024 addresses (bigger ranges are cut to the /24 around the computer). For a bigger network, run one agent per segment with the central server. |
+| Topology | At most 64 switches per read. No VLANs, no port speeds or errors, no spanning-tree view. Wireless clients show behind the access point's port, not per access point radio. |
+| Sensors | At most 50, checked once per monitor cycle (5 minutes by default), from that one computer. No SNMP interface or bandwidth sensors. |
+| Central server | No high availability, no per-agent IP allow-list, no mutual TLS. |
+| Releases | The PyPI package and the Windows .exe appear with the first tagged release. The .exe isn't code-signed. |
+| Support | No certifications (SOC 2, ISO 27001), no paid support. Security reports go through [SECURITY.md](SECURITY.md). |
+| What it is | It sees devices and, with a MikroTik, their traffic. It isn't a firewall, an IDS or a replacement for your NAC. |
+
+Need more than this (SNMPv3, interface counters, BGP/RPKI evidence, Helm/Kubernetes)? That's what
+[NexusNOC](https://github.com/mansgaming712-hue/NexusNOC) is built for.
 
 ## Always-on monitoring (office and up)
 
@@ -300,6 +320,76 @@ wifiwho snmp --demo                # a fake switch, nothing is contacted
 - Replies are treated as untrusted: every length is checked, a walk stops at 5,000 rows or 30 seconds, and a switch
   that answers in a loop is caught. It has only been tested against a fake switch, not real hardware.
 
+## Topology view (LLDP and MAC tables)
+
+The dashboard's **Topology** view draws your router, switches and access points as a tree, with each device under
+the switch port it was seen on. It uses the same read-only SNMP as `wifiwho snmp`, for the switches you list in
+monitor.ini:
+
+```ini
+[snmp]
+switches = 192.168.88.2, 192.168.88.3
+follow_lldp = yes      ; also read switches that LLDP neighbours announce inside your network
+max_switches = 16      ; 1 to 64
+```
+
+```bash
+export WHOSONMYWIFI_SNMP_COMMUNITY=your-read-only-community
+wifiwho web                 # open Topology
+wifiwho web --demo          # a made-up network, nothing is contacted
+```
+
+- **Only when you look.** The switches are read when you open the view or press *Read again*, at most once every 30
+  seconds, with a time limit for the whole read. Nothing runs in the background.
+- **Only your network.** LLDP neighbours are followed only when their management address is inside `[site] network`
+  or the /24 of a switch you listed, and only private IPv4 addresses are contacted.
+- **Only what the switches said.** A switch that doesn't answer is drawn as *Not read*, with the reason. A device is
+  placed on the port where the fewest MACs were seen, which is usually the port it's plugged into; links between
+  switches come from LLDP. Uptime is shown only when the switch reported it.
+- Without `[snmp] switches` or the community in the environment, the view says what's missing instead of drawing
+  anything.
+
+## Sensors (ping, TCP, HTTP, DNS)
+
+`wifiwho monitor` can also check the things people notice when they break: the router's web page, a file server, a
+printer port, the shop's website, the DNS. Add one section per check to monitor.ini:
+
+```ini
+[sensor:Router web page]
+type = http                   ; ping, tcp, http (http:// or https://) or dns
+target = http://192.168.1.1/
+warn_ms = 300                 ; slower than this is Warning
+down_after = 3                ; this many failed checks in a row is Down
+
+[sensor:File server]
+type = tcp
+target = 192.168.1.20
+port = 445
+
+[sensor:Internet DNS]
+type = dns
+target = example.com
+server = 1.1.1.1              ; optional; else this computer's resolver
+```
+
+<img src="docs/img/sensors-en.png" alt="History view, Sensors table: name, what is checked, status, uptime bar, average time and last check, demo data" width="100%">
+
+- **Status:** *OK*; *Warning* when it was slower than `warn_ms` or failed fewer than `down_after` times in a row;
+  *Down* after `down_after` failures in a row. An alert goes to your channels (and the SIEM) only when the status
+  changes, not on every check, and a restart doesn't repeat it.
+- **One target each.** A sensor checks one host, one port, one URL or one name: no ranges, no CIDR, no sweeps, so it
+  can't be used to scan a network. An HTTP check reads the status line and headers, not the page.
+- **Measured or nothing.** The time is what was measured. A failed check has no time, shown as unavailable, never 0.
+- Results go to the history file, the Overview's Sensors card, the History view, `/metrics` and the audit report.
+
+## Prometheus and Grafana
+
+The dashboard serves Prometheus metrics at `/metrics`: devices online, new devices, router up and ping, when each
+site last scanned, and each sensor's status and time. In business mode it needs a sign-in or a bearer token
+(`WHOSONMYWIFI_METRICS_TOKEN`, 24+ characters). A ready Grafana dashboard is in
+[`docs/grafana/whos-on-my-wifi.json`](docs/grafana/whos-on-my-wifi.json). Metric names, a `prometheus.yml` example
+and who can read it: [docs/METRICS.md](docs/METRICS.md).
+
 ## Logs to your SIEM (syslog, CEF, JSON)
 
 `wifiwho monitor` can send every event (new device, offline, online, back) to a syslog collector or SIEM. Add this
@@ -342,6 +432,9 @@ wifiwho audit --demo -o sample.pdf     # demo data, marked as a demo on every pa
 - The PDF is plain text and boxes: no scripts, links or forms. CSV cells that start with `=`, `+`, `-` or `@` get a
   leading `'`, so a device name can't run as a spreadsheet formula.
 - PDFs use the built-in Helvetica font, which covers Western European letters; other characters show as `?`.
+- **By email on a schedule:** add `[report] email = daily`, `weekly` or `monthly` to monitor.ini and the monitor
+  sends the PDF through your `[email]` server. `wifiwho monitor --send-report` sends one now, to test. Details in
+  [docs/METRICS.md](docs/METRICS.md#the-audit-report-by-email).
 
 ## Running it with Docker Compose
 

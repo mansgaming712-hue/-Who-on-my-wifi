@@ -504,3 +504,11 @@ def test_sensors_source(tmp_path, monkeypatch):
     h.record_checks("HQ", [{"ts": time.time(), "name": "Web", "kind": "http", "status": "ok", "latency_ms": 12.0}])
     h.close()
     assert read()[0]["name"] == "Web"
+
+
+def test_dashboard_sensor_note_says_demo():
+    """The History view's sensors footnote adds the demo label when the numbers are made up."""
+    from pathlib import Path
+
+    html = (Path(__file__).resolve().parents[1] / "src" / "whosonmywifi" / "static" / "index.html").read_text(encoding="utf-8")
+    assert 't("w_sens_note") + (HIST.demo ? " " + t("w_hist_demo") : "")' in html
