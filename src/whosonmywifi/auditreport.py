@@ -61,7 +61,7 @@ def collect(hist: History, since: float, until: float | None = None, site: str |
         eq, eargs = eq + " AND site = ?", [*eargs, site]
     total = hist.db.execute(eq.replace("SELECT *", "SELECT COUNT(*)"), eargs).fetchone()[0]
     events = [dict(r) for r in hist.db.execute(eq + " ORDER BY ts DESC, id DESC LIMIT ?", [*eargs, MAX_EVENTS])]
-    counts = {k: 0 for k in ("new", "offline", "online", "back")}
+    counts = {k: 0 for k in ("new", "offline", "online", "back", "sensor")}
     for r in hist.db.execute(eq.replace("SELECT *", "SELECT kind, COUNT(*)") + " GROUP BY kind", eargs):
         counts[r[0]] = r[1]
     per_device: dict[tuple[str, str], int] = {}
@@ -84,6 +84,7 @@ def collect(hist: History, since: float, until: float | None = None, site: str |
         "events_total": total,
         "counts": counts,
         "unknown": sum(1 for d in devices if d["type"] in ("", "unknown")),
+        "sensors": hist.sensor_summary(since, site, until),
     }
 
 
@@ -263,6 +264,28 @@ def to_pdf(data: dict, t: T, site_record: dict | None = None) -> bytes:
     else:
         lay.page.text(MARGIN, lay.y - 4, t("audit_none"), 9, color=MUTED)
         lay.y -= 16
+
+    if data.get("sensors"):
+        lay.y -= 6
+        lay.heading(t("audit_sensors_h"))
+        cols = [(t("audit_col_name"), 30), (t("audit_col_checks"), 10), (t("audit_col_status"), 14), (t("audit_col_notdown"), 12),
+                (t("audit_col_avg"), 14)]  # fmt: skip
+        if len(data["sites"]) > 1:
+            cols.insert(0, (t("audit_col_site"), 16))
+        rows = []
+        for x in data["sensors"]:
+            st = x["status"] if x["status"] in ("ok", "warn", "down", "unknown") else "unknown"
+            row = [
+                safe_text(x["name"], 80),
+                str(x["checks"]),
+                t("sens_st_" + st),
+                f"{x['uptime']}%" if x["uptime"] is not None else t("audit_na"),
+                f"{x['avg_ms']} ms" if x["avg_ms"] is not None else t("audit_na"),
+            ]
+            if len(data["sites"]) > 1:
+                row.insert(0, safe_text(x["site"], 40))
+            rows.append(row)
+        lay.table(cols, rows)
 
     lay.y -= 6
     lay.heading(t("audit_events_h"))

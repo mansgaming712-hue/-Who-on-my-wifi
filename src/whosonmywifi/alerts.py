@@ -76,12 +76,24 @@ class Email(Channel):
         self.host, self.port, self.sender, self.to = host, port, sender, to
         self.user, self.password, self.starttls = user, password, starttls
 
-    def send(self, subject: str, text: str, payload: dict) -> None:
+    def _message(self, subject: str, text: str, to: list[str] | None = None) -> EmailMessage:
         msg = EmailMessage()
         msg["Subject"] = subject
         msg["From"] = self.sender or self.user or f"whos-on-my-wifi@{self.host}"
-        msg["To"] = ", ".join(self.to)
+        msg["To"] = ", ".join(to or self.to)
         msg.set_content(text)
+        return msg
+
+    def send(self, subject: str, text: str, payload: dict) -> None:
+        self._deliver(self._message(subject, text))
+
+    def send_file(self, subject: str, text: str, filename: str, data: bytes, to: list[str] | None = None) -> None:
+        """Mail with one PDF attached (the scheduled audit report), to ``to`` or the alert recipients."""
+        msg = self._message(subject, text, to)
+        msg.add_attachment(data, maintype="application", subtype="pdf", filename=filename)
+        self._deliver(msg)
+
+    def _deliver(self, msg: EmailMessage) -> None:
         try:
             ctx = ssl.create_default_context()
             if self.port == 465:

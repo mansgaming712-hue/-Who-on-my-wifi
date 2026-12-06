@@ -57,6 +57,9 @@ class Dashboard:
         topology_fn: Callable[[], list[dict]] | None = None,
         topology_note: str = "",
         sensors_fn: Callable[[], list[dict] | None] | None = None,
+        metrics_fn: Callable[[], tuple[list[dict], list[dict]] | None] | None = None,
+        site_name: str = "local",
+        metrics_token: str = "",
     ):
         self.scan_fn = scan_fn
         self.store = store
@@ -93,6 +96,12 @@ class Dashboard:
         self.topology_note = topology_note
         # Sensors card: each sensor's latest check, read from the monitor's history. None = no history file.
         self.sensors_fn = sensors_fn
+        # /metrics for Prometheus: this dashboard's scan as site_name, plus every site and sensor in the monitor's
+        # history (metrics_fn: (latest_scans, latest_sensors) or None). In business mode it needs a session or
+        # "Authorization: Bearer <metrics_token>" (WHOSONMYWIFI_METRICS_TOKEN); with no token, only a session.
+        self.metrics_fn = metrics_fn
+        self.site_name = site_name or "local"
+        self.metrics_token = metrics_token
         self.topo_switches: list[dict] | None = None
         self.topo_at = 0.0
         self.topo_error = ""
@@ -303,6 +312,19 @@ def make_handler(dash: Dashboard):
             s = self._session()
             return bool(s and (role == "viewer" or s.role == "admin"))
 
+        def _metrics(self):
+            from .metrics import CONTENT_TYPE, render
+
+            if dash.users is not None and not self._allowed():
+                auth = self.headers.get("Authorization") or ""
+                given = auth[7:].strip() if auth[:7].lower() == "bearer " else ""
+                if not (dash.metrics_token and given and hmac.compare_digest(given.encode(), dash.metrics_token.encode())):
+                    return self._send(401, b"login or bearer token needed\n", "text/plain", {"WWW-Authenticate": "Bearer"})
+            hist = dash.metrics_fn() if dash.metrics_fn else None
+            scans, sensors = hist if hist is not None else ([], [])
+            body = render(dash.site_name, dash.result, scans, sensors).encode()
+            return self._send(200, body, CONTENT_TYPE)
+
         def _who(self) -> str:
             s = self._session()
             return s.user if s else ""
@@ -328,6 +350,8 @@ def make_handler(dash: Dashboard):
                 )
             if path in ("/api/state", "/api/report.svg", "/api/history", "/api/sites", "/api/topology", "/api/sensors") and not self._allowed():  # fmt: skip
                 return self._json({"ok": False, "error": "login"}, 401)
+            if path == "/metrics":
+                return self._metrics()
             if path == "/api/sensors":
                 rows = dash.sensors_fn() if dash.sensors_fn else None
                 return self._json({"available": rows is not None, "sensors": rows or []})

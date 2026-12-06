@@ -127,6 +127,7 @@ def build_parser() -> argparse.ArgumentParser:
     mo.add_argument("--sample", action="store_true", help="print the sample config (e.g. > config/monitor.ini), then exit")
     mo.add_argument("--once", action="store_true", help="scan once and exit (for cron or a systemd timer)")
     mo.add_argument("--test-alert", action="store_true", help="send one test message to every configured channel")
+    mo.add_argument("--send-report", action="store_true", help="email the audit report for the last [report] period now")
     mo.add_argument("--demo", action="store_true", help="use fake demo devices instead of scanning")
 
     hi = sub.add_parser("history", parents=[common], help="devices and events recorded by the monitor")
@@ -388,6 +389,9 @@ def cmd_web(args, t: T) -> int:
         topology_fn=topo_fn,
         topology_note=topo_note,
         sensors_fn=_sensors_source(args),
+        metrics_fn=_metrics_source(args),
+        site_name=_site_name(args),
+        metrics_token=_metrics_token(t),
     )
     try:
         if args.lan:
@@ -484,6 +488,64 @@ def _sensors_source(args):
         hist = History(db)
         try:
             return hist.latest_sensors()
+        finally:
+            hist.close()
+
+    return read
+
+
+def _site_name(args) -> str:
+    """The site label of the dashboard's own scan in /metrics: [site] name from monitor.ini, else "local"."""
+    if args.demo:
+        return "demo"
+    from . import config as cfgmod
+
+    try:
+        return cfgmod.load(cfgmod.default_path()).site.name if cfgmod.default_path().exists() else "local"
+    except cfgmod.ConfigError:
+        return "local"
+
+
+def _metrics_token(t: T) -> str:
+    """Bearer token for Prometheus in business mode, from WHOSONMYWIFI_METRICS_TOKEN. Short tokens are ignored."""
+    token = os.environ.get("WHOSONMYWIFI_METRICS_TOKEN", "").strip()
+    if token and len(token) < 24:
+        print(t("metrics_short_token"), file=sys.stderr)
+        return ""
+    return token
+
+
+def _metrics_source(args):
+    """What /metrics reads from the monitor's history: (latest scan per site, latest check per sensor), read per
+    scrape and only if the history file exists. Made-up history in --demo."""
+    if args.demo:
+        from .demo import demo_db
+
+        cache: dict = {}
+
+        def demo() -> tuple[list[dict], list[dict]]:
+            if "v" not in cache or time.time() - cache["at"] > 300:
+                hist = demo_db(args.lang, hours=24, preset=args.preset)
+                cache["v"], cache["at"] = (hist.latest_scans(), hist.latest_sensors()), time.time()
+                hist.close()
+            return cache["v"]
+
+        return demo
+    from . import config as cfgmod
+    from .history import History
+
+    try:
+        cfg = cfgmod.load(cfgmod.default_path()) if cfgmod.default_path().exists() else cfgmod.MonitorConfig()
+    except cfgmod.ConfigError:
+        cfg = cfgmod.MonitorConfig()
+    db = cfg.history_file()
+
+    def read() -> tuple[list[dict], list[dict]] | None:
+        if not db.exists():
+            return None
+        hist = History(db)
+        try:
+            return hist.latest_scans(), hist.latest_sensors()
         finally:
             hist.close()
 
@@ -752,6 +814,27 @@ def cmd_monitor(args, t: T) -> int:
         mon.check = demo_check()  # demo sensors never touch the network
         if not cfg.sensors:
             cfg.sensors = demo_sensors(cfg.language)
+    email = next((c for c in channels if isinstance(c, alerts.Email)), None)
+    if email is not None:
+        rcpt = cfg.report.to or None
+        mon.send_report = lambda subject, text, name, pdf: email.send_file(subject, text, name, pdf, rcpt)
+    elif cfg.report.every != "no" or args.send_report:
+        print(t("report_no_email"), file=sys.stderr)
+    if args.send_report:
+        if mon.send_report is None:
+            return 1
+        from . import schedule
+
+        every = cfg.report.every if cfg.report.every != "no" else "weekly"
+        now = time.time()
+        subject, text, name, pdf = mon.build_report(now - schedule.DAYS[every] * 86400, now)
+        try:
+            mon.send_report(subject, text, name, pdf)
+        except alerts.AlertError as exc:
+            print(t("report_failed", err=exc), file=sys.stderr)
+            return 1
+        print(t("report_sent", to=", ".join(cfg.report.to or cfg.email.to)))
+        return 0
     names = ", ".join(c.name for c in channels) or t("mon_no_channels")
     print(t("mon_started", site=cfg.site.name, net=cfg.site.network or "-", secs=cfg.interval, channels=names))
     if args.demo:

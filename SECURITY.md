@@ -147,6 +147,16 @@ no bugs. Last full review: 2026-11-28.
   measured is stored as NULL and shown as "unavailable". Alerts go only to your channels, only on a status change.
   *Tests:* `test_sensors.py`.
 
+**Prometheus `/metrics` and the scheduled report** (`docs/METRICS.md`)
+
+- `/metrics` is read-only and has the same `Host` check as the rest of the dashboard. In business mode it needs a
+  session or `Authorization: Bearer` with `WHOSONMYWIFI_METRICS_TOKEN` (compared in constant time; tokens under 24
+  characters are ignored, so a weak one can't open it). It exports counts, times and sensor names, never MACs or
+  device names. Unmeasured numbers are left out, not exported as 0.
+- The audit report goes only to your `[email]` server and recipients, at most once per scheduled time (remembered in
+  the history file), and a failed send waits an hour before trying again.
+  *Tests:* `test_metrics_report.py`.
+
 **Syslog / SIEM and exports** (`[syslog]`, `wifiwho export`)
 
 - Plain udp/tcp syslog only to a private address, resolved once and used as resolved (no DNS rebinding); anything
@@ -427,6 +437,15 @@ Review lengkap terakhir: 2026-11-28.
   lain diabaikan sampai batas waktu. Cek yang gagal atau error dihitung "gagal", nggak pernah dikira-kira; waktu yang
   nggak terukur disimpan NULL dan ditampilkan "nggak tersedia". Alert cuma ke channel kamu, cuma waktu status
   berubah. *Tes:* `test_sensors.py`.
+
+**Prometheus `/metrics` dan laporan terjadwal** (`docs/METRICS.md`)
+
+- `/metrics` cuma bisa dibaca dan punya cek `Host` yang sama dengan bagian dashboard lainnya. Di mode bisnis butuh
+  login atau `Authorization: Bearer` dengan `WHOSONMYWIFI_METRICS_TOKEN` (dibandingkan dengan waktu tetap; token di
+  bawah 24 karakter diabaikan, jadi token lemah nggak bisa membukanya). Isinya jumlah, waktu dan nama sensor, nggak
+  pernah MAC atau nama perangkat. Angka yang nggak terukur nggak ditulis, bukan ditulis 0.
+- Laporan audit cuma dikirim ke server dan penerima `[email]` kamu, paling banyak sekali per jadwal (dicatat di file
+  riwayat), dan pengiriman yang gagal menunggu sejam sebelum dicoba lagi. *Tes:* `test_metrics_report.py`.
 
 **Syslog / SIEM dan ekspor** (`[syslog]`, `wifiwho export`)
 

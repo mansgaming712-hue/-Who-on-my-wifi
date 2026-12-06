@@ -16,6 +16,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from . import netinfo
+from .schedule import EVERY, WEEKDAYS
 from .sensors import MAX_SENSORS, Sensor, SensorError
 from .sensors import make as make_sensor
 from .store import config_dir
@@ -113,6 +114,17 @@ follow_lldp = yes
 # Stop after this many switches in one read.
 max_switches = 16
 
+[report]
+# Email the audit report (PDF, from the history) to the [email] recipients: no, daily, weekly or monthly.
+# The first one goes out at the next scheduled time. `wifiwho monitor --send-report` sends one now, to test.
+email = no
+# Hour of the day to send it (0-23, this computer's local time).
+hour = 8
+# Weekly reports: the day (mon, tue, wed, thu, fri, sat, sun). Monthly reports go out on the 1st.
+weekday = mon
+# Other recipients for the report only (comma-separated). Empty = [email] to.
+to =
+
 # Sensors: one [sensor:Name] section per check, run on every scan cycle. Each checks exactly one target.
 #   type = ping (host), tcp (host + port), http (http:// or https:// URL; 2xx/3xx = working), dns (name to look up,
 #   optionally on server = a DNS server's address).
@@ -191,6 +203,14 @@ class SnmpConfig:
 
 
 @dataclass
+class ReportConfig:
+    every: str = "no"  # one of schedule.EVERY
+    hour: int = 8
+    weekday: int = 0  # 0 = Monday
+    to: list[str] = field(default_factory=list)
+
+
+@dataclass
 class MonitorConfig:
     path: Path | None = None
     site: SiteConfig = field(default_factory=SiteConfig)
@@ -213,6 +233,7 @@ class MonitorConfig:
     syslog: SyslogConfig = field(default_factory=SyslogConfig)
     snmp: SnmpConfig = field(default_factory=SnmpConfig)
     sensors: list[Sensor] = field(default_factory=list)
+    report: ReportConfig = field(default_factory=ReportConfig)
 
     def history_file(self) -> Path:
         return self.history_path or (config_dir() / "history.db")
@@ -257,7 +278,20 @@ def parse(text: str, path: Path | None = None) -> MonitorConfig:
         cp.read_string(text)
     except configparser.Error as exc:
         raise ConfigError(str(exc).splitlines()[0]) from exc
-    for name in ("site", "scan", "alerts", "telegram", "email", "webhook", "syslog", "router", "central", "snmp", "history"):
+    for name in (
+        "site",
+        "scan",
+        "alerts",
+        "telegram",
+        "email",
+        "webhook",
+        "syslog",
+        "router",
+        "central",
+        "snmp",
+        "report",
+        "history",
+    ):
         if not cp.has_section(name):
             cp.add_section(name)
     for sec in cp.sections():
@@ -367,6 +401,19 @@ def parse(text: str, path: Path | None = None) -> MonitorConfig:
         max_switches=_int(sn, "max_switches", 16, 1, 64),
     )
     cfg.sensors = _sensors(cp)
+    rp = cp["report"]
+    every = rp.get("email", fallback="no").strip().lower() or "no"
+    if every not in EVERY:
+        raise ConfigError("[report] email: expected no, daily, weekly or monthly")
+    day = rp.get("weekday", fallback="mon").strip().lower()[:3] or "mon"
+    if day not in WEEKDAYS:
+        raise ConfigError("[report] weekday: expected mon, tue, wed, thu, fri, sat or sun")
+    report_to = [a.strip() for a in rp.get("to", fallback="").split(",") if a.strip()]
+    if every != "no" and not cfg.email.host:
+        raise ConfigError("[report] email: needs [email] host to send the report")
+    if every != "no" and not (report_to or cfg.email.to):
+        raise ConfigError("[report] email: needs recipients in [report] to or [email] to")
+    cfg.report = ReportConfig(every, _int(rp, "hour", 8, 0, 23), WEEKDAYS.index(day), report_to)
     h = cp["history"]
     hp = h.get("path", fallback="").strip()
     cfg.history_path = Path(hp).expanduser() if hp else None

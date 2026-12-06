@@ -10,6 +10,7 @@ import time
 from dataclasses import dataclass, field
 from typing import Callable
 
+from . import schedule
 from . import sensors as sensmod
 from .alerts import Channel, deliver
 from .config import MonitorConfig
@@ -66,12 +67,15 @@ class Monitor:
     demo: bool = False
     reporter: object = None  # central.Reporter when [central] is set: each scan also goes to the central server
     check: Callable[[sensmod.Sensor], sensmod.Check] = sensmod.run_check  # one sensor check; swapped in tests and --demo
+    # Emails the scheduled audit report: (subject, text, filename, pdf). None when [report] is off or email isn't ready.
+    send_report: Callable[[str, str, str, bytes], None] | None = None
 
     def __post_init__(self):
         self.t = T(self.cfg.language)
         self.presence = PresenceTracker(self.cfg.offline_after)
         self.last: dict[str, Device] = {}
         self.scans = 0
+        self._report_tried = 0.0
         # Pick up where the last run left off, so restarting the monitor doesn't alert again for the same status.
         self.sensor_state: dict[str, sensmod.State] = {}
         try:
@@ -100,6 +104,60 @@ class Monitor:
                 events.append(Event("sensor", "", s.describe(), s.name, detail, now, self.cfg.site.name))
         self.history.record_checks(self.cfg.site.name, rows, demo=self.demo)
         return events
+
+    # scheduled audit report ------------------------------------------------
+    def build_report(self, since: float, until: float) -> tuple[str, str, str, bytes]:
+        """(subject, text, filename, pdf) of the audit report for this site between ``since`` and ``until``."""
+        from .auditreport import _when, collect, to_pdf
+
+        site = self.cfg.site
+        data = collect(self.history, since, until, site=site.name)
+        if self.demo:
+            data["demo"] = True
+        record = {"authorized": site.authorized, "authorized_by": site.authorized_by, "network": site.network}
+        pdf = to_pdf(data, self.t, record)
+        every = self.cfg.report.every if self.cfg.report.every != "no" else "daily"
+        subject = ("[DEMO] " if data["demo"] else "") + self.t("report_subject", site=site.name, period=self.t(f"report_{every}"))
+        down = sum(1 for s in self.sensor_state.values() if s.status == "down")
+        text = self.t(
+            "report_body",
+            site=site.name,
+            since=_when(since),
+            until=_when(until),
+            scans=data["scans"],
+            devices=len(data["devices"]),
+            new=sum(1 for d in data["devices"] if d["new"]),
+            down=down,
+        )
+        slug = "".join(ch if ch.isalnum() else "-" for ch in site.name.lower()).strip("-") or "site"
+        stamp = time.strftime("%Y-%m-%d", time.localtime(until))
+        return subject, text, f"network-audit-{slug}-{stamp}.pdf", pdf
+
+    def maybe_report(self, now: float | None = None) -> bool:
+        """Email the audit report when a scheduled time has passed since the last one. True when one was sent."""
+        rp = self.cfg.report
+        if rp.every == "no" or self.send_report is None:
+            return False
+        now = now or time.time()
+        slot = schedule.last_slot(now, rp.every, rp.hour, rp.weekday)
+        key = f"report_sent:{self.cfg.site.name}"
+        last = self.history.get_meta(key)
+        if not last:
+            self.history.set_meta(key, repr(slot))  # switched on just now: the first report goes out at the next slot
+            return False
+        if slot <= float(last) or now - self._report_tried < 3600:
+            return False
+        self._report_tried = now
+        since, until = schedule.period(slot, rp.every)
+        try:
+            subject, text, name, pdf = self.build_report(since, until)
+            self.send_report(subject, text, name, pdf)
+        except Exception as exc:  # SMTP down, disk full...: logged, tried again in an hour
+            self.log(self.t("report_failed", err=str(exc)[:200]))
+            return False
+        self.history.set_meta(key, repr(slot))
+        self.log(self.t("report_sent", to=", ".join(rp.to or self.cfg.email.to)))
+        return True
 
     def sensor_line(self, e: Event) -> str:
         t = self.t
@@ -203,6 +261,10 @@ class Monitor:
                 self.log(self.t("agent_failed", err=err, n=queued))
         if self.scans % 50 == 1:
             self.history.prune(self.cfg.retain_days)
+        try:
+            self.maybe_report()
+        except Exception as exc:  # the report never stops monitoring
+            self.log(self.t("report_failed", err=str(exc)[:200]))
         return events
 
     def run_forever(self, sleep: Callable[[float], None] = time.sleep) -> None:

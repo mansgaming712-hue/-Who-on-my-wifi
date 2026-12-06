@@ -77,6 +77,10 @@ CREATE TABLE IF NOT EXISTS sensor_checks (
     demo INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS sensor_checks_ts ON sensor_checks(site, sensor, ts);
+CREATE TABLE IF NOT EXISTS meta (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+);
 """
 
 EVENT_KINDS = ("new", "offline", "online", "back", "sensor")
@@ -192,6 +196,16 @@ class History:
             self.db.execute("DELETE FROM sensor_checks WHERE ts < ?", (cutoff,))
         return n
 
+    def get_meta(self, key: str) -> str:
+        row = self.db.execute("SELECT value FROM meta WHERE key = ?", (key,)).fetchone()
+        return row[0] if row else ""
+
+    def set_meta(self, key: str, value: str) -> None:
+        with self.db:
+            self.db.execute(
+                "INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", (key, value)
+            )
+
     def record_checks(self, site: str, rows: list[dict], demo: bool = False) -> None:
         """One row per sensor check: name, kind, target, status, latency_ms (None if not measured), detail, fails, ts."""
         with self.db:
@@ -243,8 +257,40 @@ class History:
             args.append(site)
         return [dict(r) for r in self.db.execute(q + " ORDER BY started DESC LIMIT ?", [*args, limit])]
 
+    def latest_scans(self, now: float | None = None) -> list[dict]:
+        """Per site: its latest scan (time, devices, whether the router answered and its ping time, None when not
+        measured) and how many new-device events it had in the last 24 hours. For /metrics."""
+        now = now or time.time()
+        new = dict(
+            self.db.execute(
+                "SELECT site, COUNT(*) FROM events WHERE kind = 'new' AND ts >= ? GROUP BY site", (now - 86400,)
+            ).fetchall()
+        )
+        out = []
+        for r in self.db.execute(
+            "SELECT s.id, s.site, s.started, s.devices, s.gateway, s.demo FROM scans s JOIN"
+            " (SELECT site, MAX(started) AS ts FROM scans GROUP BY site) m ON s.site = m.site AND s.started = m.ts ORDER BY s.site"
+        ):
+            gw = None
+            if r["gateway"]:
+                gw = self.db.execute(
+                    "SELECT rtt_ms FROM sightings WHERE scan_id = ? AND ip = ? LIMIT 1", (r["id"], r["gateway"])
+                ).fetchone()
+            out.append(
+                {
+                    "site": r["site"],
+                    "ts": r["started"],
+                    "devices": r["devices"],
+                    "router_up": None if not r["gateway"] else gw is not None,
+                    "router_rtt_ms": gw[0] if gw is not None else None,
+                    "new_24h": new.get(r["site"], 0),
+                    "demo": bool(r["demo"]),
+                }
+            )
+        return out
+
     def latest_sensors(self, site: str | None = None) -> list[dict]:
-        """Each sensor's most recent check (per site), newest sites first. Empty when the monitor has no sensors."""
+        """Each sensor's most recent check, by site and name. Empty when the monitor has no sensors."""
         rows = self.db.execute(
             "SELECT c.* FROM sensor_checks c JOIN (SELECT site, sensor, MAX(ts) AS ts FROM sensor_checks"
             " WHERE (? = '' OR site = ?) GROUP BY site, sensor) m ON c.site = m.site AND c.sensor = m.sensor AND c.ts = m.ts"
@@ -267,16 +313,16 @@ class History:
             for r in rows
         ]
 
-    def sensor_summary(self, since: float, site: str | None = None) -> list[dict]:
+    def sensor_summary(self, since: float, site: str | None = None, until: float | None = None) -> list[dict]:
         """Per sensor since ``since``: checks, how many weren't down (its uptime), average measured latency (None if
         none was measured), and the latest status."""
         latest = {(r["site"], r["name"]): r for r in self.latest_sensors(site)}
         out = []
         for r in self.db.execute(
             "SELECT site, sensor, COUNT(*) AS n, SUM(status != 'down') AS up, AVG(latency_ms) AS lat,"
-            " SUM(status = 'warn') AS warn FROM sensor_checks WHERE ts >= ? AND (? = '' OR site = ?)"
+            " SUM(status = 'warn') AS warn FROM sensor_checks WHERE ts >= ? AND ts <= ? AND (? = '' OR site = ?)"
             " GROUP BY site, sensor ORDER BY site, sensor",
-            (since, site or "", site or ""),
+            (since, until if until is not None else float("inf"), site or "", site or ""),
         ):
             last = latest.get((r["site"], r["sensor"]), {})
             out.append(
