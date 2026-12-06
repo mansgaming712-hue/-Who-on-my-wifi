@@ -1,0 +1,107 @@
+name: Release
+
+# Push a tag like v0.2.0 (it must match __version__ in src/whosonmywifi/__init__.py). This workflow then:
+#   1. runs every check and builds the wheel and sdist (README links made absolute for PyPI),
+#   2. builds wifiwho-windows-x64.exe with PyInstaller and smoke-tests it on Windows,
+#   3. publishes to PyPI with Trusted Publishing (no token stored in the repo; see docs/RELEASING.md),
+#   4. creates the GitHub Release with the wheel, sdist, .exe and SHA256SUMS.
+# A tag with a hyphen (v0.3.0-rc1) becomes a pre-release.
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: checks and Python package
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Tag matches the package version
+        run: |
+          v=$(python -c "import ast,pathlib; t=ast.parse(pathlib.Path('src/whosonmywifi/__init__.py').read_text()); print(next(n.value.value for n in t.body if isinstance(n, ast.Assign) and n.targets[0].id == '__version__'))")
+          if [ "v$v" != "$GITHUB_REF_NAME" ]; then echo "Tag $GITHUB_REF_NAME doesn't match __version__ $v"; exit 1; fi
+      - run: pip install -e ".[dev]"
+      - run: ruff check .
+      - run: ruff format --check .
+      - run: mypy src/whosonmywifi --ignore-missing-imports --check-untyped-defs
+      - run: pytest -q
+      - name: Absolute README links for the PyPI page
+        run: python tools/pypi_readme.py README.md --repo "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME"
+      - run: python -m build
+      - run: twine check --strict dist/*
+      - uses: actions/upload-artifact@v4
+        with:
+          name: python-dist
+          path: dist/
+          if-no-files-found: error
+
+  windows-exe:
+    name: Windows .exe
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install . "pyinstaller>=6.10"
+      - name: Build
+        run: pyinstaller --onefile --name wifiwho-windows-x64 --collect-data whosonmywifi packaging/wifiwho_exe.py
+      - name: Smoke test (demo data, no network)
+        env:
+          PYTHONIOENCODING: utf-8
+        run: |
+          dist\wifiwho-windows-x64.exe --version
+          dist\wifiwho-windows-x64.exe --demo --lang en --no-color
+          dist\wifiwho-windows-x64.exe --demo --lang id --no-color
+          dist\wifiwho-windows-x64.exe report --demo -o card.svg
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-exe
+          path: dist/wifiwho-windows-x64.exe
+          if-no-files-found: error
+
+  pypi:
+    name: publish to PyPI
+    needs: [build, windows-exe]
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/p/whos-on-my-wifi
+    permissions:
+      id-token: write  # Trusted Publishing: PyPI checks this workflow's identity, no API token needed
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: python-dist
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@release/v1
+
+  github-release:
+    name: GitHub Release
+    needs: [build, windows-exe]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: assets/
+          merge-multiple: true
+      - name: Checksums
+        working-directory: assets
+        run: sha256sum * > SHA256SUMS && cat SHA256SUMS
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          pre=""
+          case "$GITHUB_REF_NAME" in *-*) pre="--prerelease" ;; esac
+          gh release create "$GITHUB_REF_NAME" assets/* --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "Who's On My WiFi $GITHUB_REF_NAME" --generate-notes $pre

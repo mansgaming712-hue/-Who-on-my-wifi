@@ -88,6 +88,31 @@ jobs:
       - name: Compose file is valid
         run: mkdir -p config && docker compose config -q
 
+  package:
+    name: package (wheel, sdist, Windows .exe)
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install "build>=1.2" "twine>=5"
+      - run: python -m build
+      - run: twine check --strict dist/*
+      - name: Windows .exe builds and runs (same command as the release)
+        if: runner.os == 'Windows'
+        env:
+          PYTHONIOENCODING: utf-8
+        run: |
+          pip install . "pyinstaller>=6.10"
+          pyinstaller --onefile --name wifiwho-windows-x64 --collect-data whosonmywifi packaging/wifiwho_exe.py
+          dist\wifiwho-windows-x64.exe --version
+          dist\wifiwho-windows-x64.exe --demo --lang id --no-color
+
   test:
     strategy:
       fail-fast: false

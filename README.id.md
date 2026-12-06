@@ -18,7 +18,7 @@ Jalan di komputer kamu. Tanpa akun, tanpa cloud, tanpa root, tanpa dependency.
 <img src="docs/img/demo.gif" alt="Peta radar di dashboard: router di tengah, perangkat di sekelilingnya, garis sapuan lewat di atasnya" width="100%">
 
 ```bash
-pipx install git+https://github.com/mansgaming712-hue/whos-on-my-wifi
+pipx install whos-on-my-wifi
 wifiwho web --lang id        # peta live di browser
 wifiwho web --demo --lang id # sama, pakai perangkat palsu
 ```
@@ -50,9 +50,16 @@ Semua screenshot pakai data demo bawaan (`--demo`), yang ditandai "Data demo" ol
 Python 3.9 atau lebih baru, di Linux, macOS atau Windows.
 
 ```bash
-pipx install git+https://github.com/mansgaming712-hue/whos-on-my-wifi   # disarankan
-pip install git+https://github.com/mansgaming712-hue/whos-on-my-wifi    # atau pip biasa
+pipx install whos-on-my-wifi                                   # disarankan
+pip install whos-on-my-wifi                                    # atau pip biasa
+pipx install git+https://github.com/mansgaming712-hue/whos-on-my-wifi   # versi pengembangan terbaru
 ```
+
+**Windows, tanpa install Python:** download [wifiwho-windows-x64.exe](https://github.com/mansgaming712-hue/whos-on-my-wifi/releases/latest/download/wifiwho-windows-x64.exe) dari rilis terbaru, lalu
+klik dua kali. Dashboard kebuka di browser; tutup jendela hitamnya untuk berhenti. File-nya belum ditandatangani
+(code-signed), jadi Windows SmartScreen bisa muncul "Windows protected your PC": pilih *More info → Run anyway*, atau
+cocokkan dulu file-nya dengan `SHA256SUMS` di [halaman rilis](https://github.com/mansgaming712-hue/whos-on-my-wifi/releases/latest). Dari terminal, .exe-nya bisa dipakai
+seperti `wifiwho` (`wifiwho-windows-x64.exe scan`, `... --demo`).
 
 Kamu dapat dua perintah yang sama persis: `whos-on-my-wifi` dan versi pendeknya `wifiwho`.
 Semua perintah bisa pakai `--demo`, yang nampilin perangkat palsu dan nggak nge-scan apa pun.

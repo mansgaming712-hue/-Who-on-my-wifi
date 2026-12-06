@@ -14,6 +14,8 @@ SUPPORTED = ("en", "id")
 
 STRINGS: dict[str, dict[str, str]] = {
     "en": {
+        "launcher_hint": "Opening the dashboard in your browser. Keep this window open; close it to stop.",
+        "launcher_pause": "Press Enter to close this window.",
         "tagline": "See every device on your own WiFi.",
         "scanning": "Scanning your network {net} ...",
         "scan_done": "Found {n} device(s) in {secs:.1f}s.",
@@ -254,6 +256,8 @@ STRINGS: dict[str, dict[str, str]] = {
         "t_unknown": "Unknown",
     },
     "id": {
+        "launcher_hint": "Membuka dashboard di browser. Biarkan jendela ini terbuka; tutup untuk berhenti.",
+        "launcher_pause": "Tekan Enter untuk menutup jendela ini.",
         "tagline": "Lihat semua perangkat yang nyambung ke WiFi kamu sendiri.",
         "scanning": "Lagi scan jaringan kamu {net} ...",
         "scan_done": "Ketemu {n} perangkat dalam {secs:.1f} detik.",

@@ -18,7 +18,7 @@ It runs on your computer. No account, no cloud, no root, no dependencies.
 <img src="docs/img/demo.gif" alt="The dashboard's radar map: the router in the middle, devices around it, a sweep line passing over them" width="100%">
 
 ```bash
-pipx install git+https://github.com/mansgaming712-hue/whos-on-my-wifi
+pipx install whos-on-my-wifi
 wifiwho web        # live map in your browser
 wifiwho web --demo # same, with fake devices
 ```
@@ -50,9 +50,16 @@ All screenshots use the built-in demo data (`--demo`), which the dashboard label
 Python 3.9 or newer, on Linux, macOS or Windows.
 
 ```bash
-pipx install git+https://github.com/mansgaming712-hue/whos-on-my-wifi   # recommended
-pip install git+https://github.com/mansgaming712-hue/whos-on-my-wifi    # or plain pip
+pipx install whos-on-my-wifi                                   # recommended
+pip install whos-on-my-wifi                                    # or plain pip
+pipx install git+https://github.com/mansgaming712-hue/whos-on-my-wifi   # latest development version
 ```
+
+**Windows, no Python needed:** download [wifiwho-windows-x64.exe](https://github.com/mansgaming712-hue/whos-on-my-wifi/releases/latest/download/wifiwho-windows-x64.exe) from the latest release and
+double-click it. The dashboard opens in your browser; close the black window to stop it. The file isn't code-signed
+yet, so Windows SmartScreen may say "Windows protected your PC": choose *More info → Run anyway*, or first compare
+the file with `SHA256SUMS` on the [release page](https://github.com/mansgaming712-hue/whos-on-my-wifi/releases/latest). From a terminal the .exe works like `wifiwho`
+(`wifiwho-windows-x64.exe scan`, `... --demo`).
 
 You get two commands that do the same thing: `whos-on-my-wifi` and the short `wifiwho`.
 Every command takes `--demo`, which shows fake devices and scans nothing.
