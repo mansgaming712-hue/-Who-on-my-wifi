@@ -14,7 +14,7 @@ from .i18n import T
 from .models import ScanResult
 from .render import status_of
 
-REPO_URL = "github.com/mansgaming712-hue/-Who-on-my-wifi"
+REPO_URL = "github.com/mansgaming712-hue/whos-on-my-wifi"
 
 TEXT: dict[str, dict] = {
     "en": {

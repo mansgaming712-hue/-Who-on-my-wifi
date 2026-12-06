@@ -38,8 +38,8 @@ whos-on-my-wifi = "whosonmywifi.cli:main"
 wifiwho = "whosonmywifi.cli:main"
 
 [project.urls]
-Homepage = "https://github.com/mansgaming712-hue/-Who-on-my-wifi"
-Issues = "https://github.com/mansgaming712-hue/-Who-on-my-wifi/issues"
+Homepage = "https://github.com/mansgaming712-hue/whos-on-my-wifi"
+Issues = "https://github.com/mansgaming712-hue/whos-on-my-wifi/issues"
 
 [tool.setuptools.packages.find]
 where = ["src"]

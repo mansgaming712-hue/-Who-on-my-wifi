@@ -5,8 +5,12 @@
 Lihat semua perangkat di WiFi kamu sendiri: kira-kira itu apa, buatan siapa, dan pernah kelihatan sebelumnya atau belum.
 Jalan di komputer kamu. Tanpa akun, tanpa cloud, tanpa root, tanpa dependency.
 
-[![CI](https://github.com/mansgaming712-hue/-Who-on-my-wifi/actions/workflows/ci.yml/badge.svg)](https://github.com/mansgaming712-hue/-Who-on-my-wifi/actions/workflows/ci.yml)
-[![CodeQL](https://github.com/mansgaming712-hue/-Who-on-my-wifi/actions/workflows/codeql.yml/badge.svg)](https://github.com/mansgaming712-hue/-Who-on-my-wifi/actions/workflows/codeql.yml)
+> Mau ngurus NOC untuk ISP atau jaringan perusahaan (banyak lokasi, SNMPv3, BGP/RPKI, MFA, HTTPS post-quantum)?
+> Lihat **[NexusNOC](https://github.com/mansgaming712-hue/NexusNOC)**, saudaranya yang lebih besar. Who's On My WiFi tetap jadi alat kecil tanpa dependency
+> untuk rumah, kos dan kantor kecil.
+
+[![CI](https://github.com/mansgaming712-hue/whos-on-my-wifi/actions/workflows/ci.yml/badge.svg)](https://github.com/mansgaming712-hue/whos-on-my-wifi/actions/workflows/ci.yml)
+[![CodeQL](https://github.com/mansgaming712-hue/whos-on-my-wifi/actions/workflows/codeql.yml/badge.svg)](https://github.com/mansgaming712-hue/whos-on-my-wifi/actions/workflows/codeql.yml)
 ![Python 3.9+](https://img.shields.io/badge/python-3.9%2B-3b4a43)
 ![Tanpa dependency](https://img.shields.io/badge/dependencies-0-3b4a43)
 ![MIT](https://img.shields.io/badge/license-MIT-3b4a43)
@@ -14,7 +18,7 @@ Jalan di komputer kamu. Tanpa akun, tanpa cloud, tanpa root, tanpa dependency.
 <img src="docs/img/demo.gif" alt="Peta radar di dashboard: router di tengah, perangkat di sekelilingnya, garis sapuan lewat di atasnya" width="100%">
 
 ```bash
-pipx install git+https://github.com/mansgaming712-hue/-Who-on-my-wifi
+pipx install git+https://github.com/mansgaming712-hue/whos-on-my-wifi
 wifiwho web --lang id        # peta live di browser
 wifiwho web --demo --lang id # sama, pakai perangkat palsu
 ```
@@ -46,8 +50,8 @@ Semua screenshot pakai data demo bawaan (`--demo`), yang ditandai "Data demo" ol
 Python 3.9 atau lebih baru, di Linux, macOS atau Windows.
 
 ```bash
-pipx install git+https://github.com/mansgaming712-hue/-Who-on-my-wifi   # disarankan
-pip install git+https://github.com/mansgaming712-hue/-Who-on-my-wifi    # atau pip biasa
+pipx install git+https://github.com/mansgaming712-hue/whos-on-my-wifi   # disarankan
+pip install git+https://github.com/mansgaming712-hue/whos-on-my-wifi    # atau pip biasa
 ```
 
 Kamu dapat dua perintah yang sama persis: `whos-on-my-wifi` dan versi pendeknya `wifiwho`.
@@ -56,7 +60,7 @@ Semua perintah bisa pakai `--demo`, yang nampilin perangkat palsu dan nggak nge-
 **Docker (cuma Linux)**, karena container-nya harus pakai jaringan host supaya bisa lihat perangkat kamu:
 
 ```bash
-docker build -t wifiwho https://github.com/mansgaming712-hue/-Who-on-my-wifi.git
+docker build -t wifiwho https://github.com/mansgaming712-hue/whos-on-my-wifi.git
 docker run --rm --network host wifiwho --demo --lang id
 ```
 
@@ -188,6 +192,9 @@ pernah dijalankan di perusahaan besar, jadi coba dulu di satu lokasi.
 - Nggak ada sertifikasi (SOC 2, ISO 27001) dan nggak ada dukungan berbayar. Laporan keamanan lewat
   [SECURITY.md](SECURITY.md).
 - Alat ini melihat perangkat dan, dengan MikroTik, pemakaiannya. Ini bukan firewall, IDS, atau pengganti NAC kamu.
+
+Butuh lebih dari ini (SNMPv3, counter interface, bukti BGP/RPKI, Prometheus dengan token, Helm/Kubernetes)? Itu
+yang jadi fokus [NexusNOC](https://github.com/mansgaming712-hue/NexusNOC).
 
 ## Pemantauan nonstop (kantor ke atas)
 

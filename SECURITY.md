@@ -7,7 +7,7 @@
 ### Reporting a vulnerability
 
 Please don't open a public issue for security problems. Report them privately through GitHub:
-[Report a vulnerability](https://github.com/mansgaming712-hue/-Who-on-my-wifi/security/advisories/new)
+[Report a vulnerability](https://github.com/mansgaming712-hue/whos-on-my-wifi/security/advisories/new)
 (the repository's **Security** tab, then **Report a vulnerability**). You'll get a reply there.
 
 Things we especially care about:
@@ -272,7 +272,7 @@ no bugs. Last full review: 2026-11-28.
 ### Melaporkan celah keamanan
 
 Jangan bikin issue publik untuk masalah keamanan. Laporkan secara privat lewat GitHub:
-[Laporkan celah](https://github.com/mansgaming712-hue/-Who-on-my-wifi/security/advisories/new)
+[Laporkan celah](https://github.com/mansgaming712-hue/whos-on-my-wifi/security/advisories/new)
 (tab **Security** di repo, lalu **Report a vulnerability**). Balasannya ada di sana.
 
 Yang paling penting buat kami:

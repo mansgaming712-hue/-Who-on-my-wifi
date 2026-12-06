@@ -5,8 +5,12 @@
 See every device on your own WiFi: what it probably is, who made it, and whether you've seen it before.
 It runs on your computer. No account, no cloud, no root, no dependencies.
 
-[![CI](https://github.com/mansgaming712-hue/-Who-on-my-wifi/actions/workflows/ci.yml/badge.svg)](https://github.com/mansgaming712-hue/-Who-on-my-wifi/actions/workflows/ci.yml)
-[![CodeQL](https://github.com/mansgaming712-hue/-Who-on-my-wifi/actions/workflows/codeql.yml/badge.svg)](https://github.com/mansgaming712-hue/-Who-on-my-wifi/actions/workflows/codeql.yml)
+> Running a NOC for an ISP or a company network (many sites, SNMPv3, BGP/RPKI, MFA, post-quantum HTTPS)?
+> Look at **[NexusNOC](https://github.com/mansgaming712-hue/NexusNOC)**, the bigger sibling. Who's On My WiFi stays the small, zero-dependency tool for homes,
+> kos and small offices.
+
+[![CI](https://github.com/mansgaming712-hue/whos-on-my-wifi/actions/workflows/ci.yml/badge.svg)](https://github.com/mansgaming712-hue/whos-on-my-wifi/actions/workflows/ci.yml)
+[![CodeQL](https://github.com/mansgaming712-hue/whos-on-my-wifi/actions/workflows/codeql.yml/badge.svg)](https://github.com/mansgaming712-hue/whos-on-my-wifi/actions/workflows/codeql.yml)
 ![Python 3.9+](https://img.shields.io/badge/python-3.9%2B-3b4a43)
 ![Zero dependencies](https://img.shields.io/badge/dependencies-0-3b4a43)
 ![MIT](https://img.shields.io/badge/license-MIT-3b4a43)
@@ -14,7 +18,7 @@ It runs on your computer. No account, no cloud, no root, no dependencies.
 <img src="docs/img/demo.gif" alt="The dashboard's radar map: the router in the middle, devices around it, a sweep line passing over them" width="100%">
 
 ```bash
-pipx install git+https://github.com/mansgaming712-hue/-Who-on-my-wifi
+pipx install git+https://github.com/mansgaming712-hue/whos-on-my-wifi
 wifiwho web        # live map in your browser
 wifiwho web --demo # same, with fake devices
 ```
@@ -46,8 +50,8 @@ All screenshots use the built-in demo data (`--demo`), which the dashboard label
 Python 3.9 or newer, on Linux, macOS or Windows.
 
 ```bash
-pipx install git+https://github.com/mansgaming712-hue/-Who-on-my-wifi   # recommended
-pip install git+https://github.com/mansgaming712-hue/-Who-on-my-wifi    # or plain pip
+pipx install git+https://github.com/mansgaming712-hue/whos-on-my-wifi   # recommended
+pip install git+https://github.com/mansgaming712-hue/whos-on-my-wifi    # or plain pip
 ```
 
 You get two commands that do the same thing: `whos-on-my-wifi` and the short `wifiwho`.
@@ -56,7 +60,7 @@ Every command takes `--demo`, which shows fake devices and scans nothing.
 **Docker (Linux only)**, because the container has to share the host's network to see your devices:
 
 ```bash
-docker build -t wifiwho https://github.com/mansgaming712-hue/-Who-on-my-wifi.git
+docker build -t wifiwho https://github.com/mansgaming712-hue/whos-on-my-wifi.git
 docker run --rm --network host wifiwho --demo
 ```
 
@@ -186,6 +190,9 @@ try it on one site first.
 - No high availability for the central server, and no per-agent IP allow-list or mutual TLS.
 - No certifications (SOC 2, ISO 27001) and no paid support. Security reports go through [SECURITY.md](SECURITY.md).
 - It sees devices and, with a MikroTik, their traffic. It isn't a firewall, an IDS or a replacement for your NAC.
+
+Need more than this (SNMPv3, interface counters, BGP/RPKI evidence, Prometheus with tokens, Helm/Kubernetes)? That's
+what [NexusNOC](https://github.com/mansgaming712-hue/NexusNOC) is built for.
 
 ## Always-on monitoring (office and up)
 
